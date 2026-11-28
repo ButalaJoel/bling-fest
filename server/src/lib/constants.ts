@@ -9,3 +9,9 @@ export const BUSINESS_CATEGORIES = [
   "Art & Craft / Handmade", "Food & Beverage", "Gifts", "Online Shop", "Other",
 ] as const;
 export const PHOTO = { maxFiles: 6, maxBytes: 5 * 1024 * 1024, types: ["image/jpeg", "image/png", "image/webp"] as const };
+export const DAYS = ["day1", "day2", "both"] as const;
+export type Days = (typeof DAYS)[number];
+export const PRODUCT = { maxPerVendor: 60, maxPhotos: 4 };
+// Settings the team can edit in the dashboard. Keys are fixed here so nothing else can be written.
+export const SETTING_KEYS = ["momo_mtn_number", "momo_airtel_number", "momo_account_name", "payment_note"] as const;
+export type SettingKey = (typeof SETTING_KEYS)[number];

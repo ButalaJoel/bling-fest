@@ -4,7 +4,7 @@ import { query } from "../lib/db.js";
 import { audit } from "../lib/audit.js";
 import { readEmail, ValidationError } from "../lib/validation.js";
 import { limitLogin } from "../middleware/rateLimits.js";
-import { clearSession, requireAuth, setSession, type AuthedRequest } from "../middleware/auth.js";
+import { clearSession, clearVendorSession, requireAuth, setSession, setVendorSession, type AuthedRequest } from "../middleware/auth.js";
 
 // Login flow ported from vana-power-mart/server/src/routes/auth.ts, with:
 // httpOnly cookie sessions, account lockout after repeated failures, and audit of failures.
@@ -24,40 +24,51 @@ export function checkPasswordStrength(pw: unknown): string {
   return pw;
 }
 
+type Account = { id: string; password_hash: string | null; is_active: boolean; token_version: number; failed_logins: number; locked_until: Date | null };
+
+// One sign-in form for the team and for vendors. Team accounts are checked first.
 router.post("/login", limitLogin, async (req, res) => {
   const fail = () => res.status(401).json({ success: false, message: "Email or password is incorrect." });
   let email: string;
   try { email = readEmail(req.body?.email); } catch { return void fail(); }
   const password = typeof req.body?.password === "string" ? req.body.password.slice(0, 128) : "";
 
-  const { rows } = await query<{ id: string; password_hash: string; is_active: boolean; token_version: number; failed_logins: number; locked_until: Date | null }>(
-    "select id, password_hash, is_active, token_version, failed_logins, locked_until from admins where email = $1", [email]);
-  const a = rows[0];
+  const cols = "id, password_hash, is_active, token_version, failed_logins, locked_until";
+  let kind: "admin" | "vendor" = "admin";
+  let a: Account | undefined = (await query<Account>(`select ${cols} from admins where email = $1`, [email])).rows[0];
+  if (!a) {
+    a = (await query<Account>(`select ${cols} from vendor_accounts where email = $1`, [email])).rows[0];
+    kind = "vendor";
+  }
+  const table = kind === "admin" ? "admins" : "vendor_accounts";
 
   if (a?.locked_until && a.locked_until > new Date()) {
-    await audit(email, "auth.login_locked", "admin", a.id, undefined, req.ip);
+    await audit(email, "auth.login_locked", kind, a.id, undefined, req.ip);
     return void res.status(429).json({ success: false, message: `Too many failed attempts. Try again in ${LOCK_MINUTES} minutes.` });
   }
 
+  // A vendor who hasn't finished setup has no password yet: compare against the dummy hash anyway.
   const ok = await bcrypt.compare(password, a?.password_hash ?? DUMMY_HASH);
-  if (!a || !ok || !a.is_active) {
+  if (!a || !a.password_hash || !ok || !a.is_active) {
     if (a) {
       const fails = a.failed_logins + 1;
-      await query("update admins set failed_logins = $2, locked_until = $3 where id = $1",
+      await query(`update ${table} set failed_logins = $2, locked_until = $3 where id = $1`,
         [a.id, fails >= MAX_FAILS ? 0 : fails, fails >= MAX_FAILS ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null]);
     }
-    await audit(email, "auth.login_failed", "admin", a?.id ?? null, undefined, req.ip);
+    await audit(email, "auth.login_failed", kind, a?.id ?? null, undefined, req.ip);
     return void fail();
   }
 
-  await query("update admins set failed_logins = 0, locked_until = null, last_login_at = now() where id = $1", [a.id]);
-  await audit(email, "auth.login", "admin", a.id, undefined, req.ip);
-  setSession(res, a.id, a.token_version);
-  res.json({ success: true });
+  await query(`update ${table} set failed_logins = 0, locked_until = null, last_login_at = now() where id = $1`, [a.id]);
+  await audit(email, "auth.login", kind, a.id, undefined, req.ip);
+  if (kind === "admin") setSession(res, a.id, a.token_version);
+  else setVendorSession(res, a.id, a.token_version);
+  res.json({ success: true, kind });
 });
 
 router.post("/logout", (_req, res) => {
   clearSession(res);
+  clearVendorSession(res);
   res.json({ success: true });
 });
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, Navigate, Outlet } from 'react-router-dom'
-import { CalendarDays, FileText, KeyRound, LayoutDashboard, Loader2, LogOut, Menu, Megaphone, Store, X } from 'lucide-react'
+import { CalendarDays, FileText, KeyRound, LayoutDashboard, Loader2, LogOut, Menu, Megaphone, Package, Smartphone, Store, X } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import Wordmark from '../layout/Wordmark'
 
@@ -8,6 +8,8 @@ const items = [
   { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/admin/applications', label: 'Applications', icon: FileText },
   { to: '/admin/vendors', label: 'Vendors', icon: Store },
+  { to: '/admin/products', label: 'Products', icon: Package },
+  { to: '/admin/payments', label: 'Payments', icon: Smartphone },
   { to: '/admin/events', label: 'Events', icon: CalendarDays },
   { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
   { to: '/admin/account', label: 'Account', icon: KeyRound },

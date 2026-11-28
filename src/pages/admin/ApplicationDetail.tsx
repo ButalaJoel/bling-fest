@@ -6,6 +6,7 @@ import { canManage, useAuth } from '../../lib/auth'
 import { STATUSES, participationLabel, type AppStatus } from '../../config/site'
 import { formatDateTime, safeUrl, toWaNumber, whatsappLink } from '../../lib/format'
 import StatusBadge from '../../components/admin/StatusBadge'
+import PaymentPanel from '../../components/admin/PaymentPanel'
 import Button from '../../components/ui/Button'
 import Notice from '../../components/ui/Notice'
 import WhatsAppIcon from '../../components/ui/WhatsAppIcon'
@@ -122,6 +123,8 @@ export default function ApplicationDetail() {
             </label></>}
             {app.reviewed_by && <p className="mt-3 text-xs text-ink-soft">Last changed by {app.reviewed_by}{app.reviewed_at ? ` on ${formatDateTime(app.reviewed_at)}` : ''}</p>}
           </section>
+
+          <PaymentPanel app={app} manager={manager} onChange={load} />
 
           <section className="hard-sm border-2 border-ink bg-white p-5">
             <h2 className="display text-2xl">Internal notes</h2>

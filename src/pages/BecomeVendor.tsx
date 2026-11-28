@@ -6,13 +6,14 @@ import Container from '../components/ui/Container'
 import Button from '../components/ui/Button'
 import Notice from '../components/ui/Notice'
 import { Select, TextArea, TextInput } from '../components/forms/Field'
-import { BUSINESS_CATEGORIES, PARTICIPATION } from '../config/site'
-import { PHOTO_LIMITS, checkPhotos, fetchCaptchaSiteKey, submitApplication, validate, type ApplicationInput, type Errors } from '../lib/applications'
+import { BUSINESS_CATEGORIES, DAY_OPTIONS, PARTICIPATION, ugx } from '../config/site'
+import { PHOTO_LIMITS, checkPhotos, fetchCaptchaSiteKey, fetchFees, submitApplication, validate, type ApplicationInput, type Errors, type Fees } from '../lib/applications'
+import { SITE } from '../config/site'
 import Turnstile, { type TurnstileHandle } from '../components/forms/Turnstile'
 import { usePageTitle } from '../lib/usePageTitle'
 
 const EMPTY: ApplicationInput = {
-  participation: '', brand_name: '', full_name: '', email: '', phone: '', location: '',
+  participation: '', days: '', brand_name: '', full_name: '', email: '', phone: '', location: '',
   business_category: '', description: '', social_link: '', additional_info: '', consent: false,
 }
 
@@ -37,7 +38,9 @@ export default function BecomeVendor() {
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState('')
   const [serverError, setServerError] = useState('')
-  const [done, setDone] = useState<string | null>(null)
+  const [done, setDone] = useState<{ reference: string; fee: number | null } | null>(null)
+  const [fees, setFees] = useState<Fees>({ ...SITE.fees })
+  useEffect(() => { fetchFees().then(setFees) }, [])
   const [siteKey, setSiteKey] = useState<string | null>(null)
   const [captchaToken, setCaptchaToken] = useState('')
   const captchaRef = useRef<TurnstileHandle>(null)
@@ -79,7 +82,7 @@ export default function BecomeVendor() {
     setBusy(false)
     setProgress('')
     if (res.ok) {
-      setDone(res.reference)
+      setDone({ reference: res.reference, fee: res.fee })
       topRef.current?.scrollIntoView({ behavior: 'smooth' })
     } else {
       setServerError(res.error)
@@ -89,6 +92,7 @@ export default function BecomeVendor() {
   }
 
   if (done) {
+    const chosen = DAY_OPTIONS.find((d) => d.value === v.days)
     return (
       <>
         <div ref={topRef} />
@@ -97,11 +101,23 @@ export default function BecomeVendor() {
           <div className="hard mx-auto max-w-xl border-2 border-ink bg-white p-6 text-center sm:p-8">
             <CheckCircle2 className="mx-auto h-14 w-14 text-ok" />
             <p className="display mt-4 text-4xl">Thank you, {v.full_name.split(' ')[0]}!</p>
-            <p className="mt-3 text-ink-soft">Your application for <strong className="text-ink">{v.brand_name}</strong> has been received. The Bling Fest team reviews every application and will contact you on {v.email} or WhatsApp.</p>
-            <p className="wide mt-6 text-xs text-ink-soft">Your reference</p>
-            <p className="display mt-1 text-5xl tracking-wider text-purple">{done}</p>
-            <p className="mt-6 text-sm text-ink-soft">Participation fees and packages will be shared once confirmed by the organisers.</p>
-            <Button to="/" variant="ink" className="mt-7">Back to home</Button>
+            <p className="mt-3 text-ink-soft">Your application for <strong className="text-ink">{v.brand_name}</strong> has been received.</p>
+            <p className="wide mt-6 text-xs text-ink-soft">Your reference — keep it</p>
+            <p className="display mt-1 text-5xl tracking-wider text-purple">{done.reference}</p>
+            <p className="mt-4 text-sm">Stall: <strong>{chosen?.label}</strong> — <strong>{ugx(done.fee)}</strong></p>
+          </div>
+          <ol className="mx-auto mt-8 max-w-xl space-y-3 text-left text-sm">
+            {[
+              'The Bling Fest team reviews your application.',
+              'If approved, you pay the stall fee by Mobile Money. The payment details appear on your status page.',
+              'Once we confirm your payment, we send you a link on WhatsApp to set up your own Bling Fest shop.',
+            ].map((t, i) => (
+              <li key={t} className="flex gap-3"><span className="display flex h-8 w-8 shrink-0 items-center justify-center bg-orange text-lg text-ink">{i + 1}</span><span className="pt-1">{t}</span></li>
+            ))}
+          </ol>
+          <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+            <Button to="/application-status" variant="purple">Check my status</Button>
+            <Button to="/" variant="outline">Back to home</Button>
           </div>
         </Container>
       </>
@@ -112,7 +128,7 @@ export default function BecomeVendor() {
     <>
       <div ref={topRef} />
       <PageHero kicker="Vendors wanted" title="Register to sell" tone="orange"
-        intro="Artists, designers, beauty brands, food vendors and small businesses of every size. Takes about 5 minutes. Applications are reviewed before approval." />
+        intro={<>Artists, designers, beauty brands, food vendors and small businesses of every size. 19–20 December at BushPig Hostel and Bar. Stalls from {ugx(fees.oneDay)} a day — you pay only once approved.</>} />
 
       <Container className="py-10 sm:py-14">
         <form onSubmit={onSubmit} noValidate className="mx-auto max-w-3xl space-y-10">
@@ -136,6 +152,29 @@ export default function BecomeVendor() {
               })}
             </div>
             {errors.participation && <p className="mt-2 text-xs font-semibold text-bad">{errors.participation}</p>}
+          </fieldset>
+
+          {/* 1b. Days */}
+          <fieldset>
+            <legend className="display mb-2 text-4xl leading-[0.95]"><span className="text-orange">1b.</span> Which days?</legend>
+            <p className="mb-4 text-sm text-ink-soft">Stall fee, paid by Mobile Money after your application is approved.</p>
+            <div id="days" tabIndex={-1} role="radiogroup" aria-invalid={!!errors.days} className="grid gap-3 sm:grid-cols-3">
+              {DAY_OPTIONS.map((d) => {
+                const on = v.days === d.value
+                const fee = d.value === 'both' ? fees.bothDays : fees.oneDay
+                return (
+                  <label key={d.value} className={`hard-sm flex cursor-pointer flex-col gap-1 border-2 border-ink p-4 transition ${on ? 'bg-orange text-ink' : 'bg-white hover:bg-cream-deep'}`}>
+                    <span className="flex items-center gap-2">
+                      <input type="radio" name="days" value={d.value} checked={on} onChange={() => set('days', d.value)} className="h-4 w-4 accent-purple" />
+                      <span className="display text-2xl">{d.label}</span>
+                    </span>
+                    <span className="wide text-xs">{ugx(fee)}</span>
+                    {d.value === 'both' && <span className="text-xs text-ink-soft">Best value — the full weekend</span>}
+                  </label>
+                )
+              })}
+            </div>
+            {errors.days && <p className="mt-2 text-xs font-semibold text-bad">{errors.days}</p>}
           </fieldset>
 
           {/* 2. You */}
@@ -210,7 +249,7 @@ export default function BecomeVendor() {
           {Object.values(errors).some(Boolean) && !serverError && <Notice tone="bad">Please fix the highlighted fields.</Notice>}
 
           <div className="flex flex-col items-start gap-3 border-t-2 border-ink pt-6 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-ink-soft">Participation fees and packages will be announced by the organisers. <Link to="/events" className="underline">Event info</Link></p>
+            <p className="text-xs text-ink-soft">Stall fees: {ugx(fees.oneDay)} per day, {ugx(fees.bothDays)} for both days. You pay only after approval. <Link to="/application-status" className="underline">Already applied?</Link></p>
             <Button type="submit" size="lg" disabled={busy} className="w-full sm:w-auto">
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> {progress || 'Sending…'}</> : 'Submit application'}
             </Button>

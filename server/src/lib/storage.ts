@@ -1,6 +1,6 @@
 import { env } from "./env.js";
 import { v2 as cloudinary } from "cloudinary";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
@@ -62,6 +62,43 @@ export async function deleteCloudinaryPhotos(keys: string[]) {
   if (storageMode !== "cloudinary" || !keys.length) return;
   await cloudinary.api.delete_resources(keys, { type: "authenticated", resource_type: "image" }).catch((e) => console.error("Photo delete failed:", e));
 }
+
+// Public shop images (logos, product photos). Stored as normal public Cloudinary images and
+// delivered resized + compressed (f_auto,q_auto). Local fallback in development: server/.uploads/public.
+const PUBLIC_DIR = path.join(LOCAL_DIR, "public");
+
+export async function savePublicImage(folder: string, buffer: Buffer, mime: string): Promise<{ storage: "cloudinary" | "local"; key: string; url: string }> {
+  if (!/^[a-z0-9/-]{3,120}$/.test(folder)) throw new Error("bad folder");
+  if (storageMode === "cloudinary") {
+    const result = await new Promise<{ public_id: string; secure_url: string }>((resolve, reject) => {
+      cloudinary.uploader.upload_stream(
+        { folder: `bling-fest/${folder}`, public_id: randomUUID(), resource_type: "image", type: "upload", overwrite: false },
+        (error, r) => (error || !r ? reject(error ?? new Error("upload failed")) : resolve(r)),
+      ).end(buffer);
+    });
+    const url = result.secure_url.replace("/image/upload/", "/image/upload/f_auto,q_auto,c_limit,w_1200/");
+    return { storage: "cloudinary", key: result.public_id, url };
+  }
+  if (storageMode === "local") {
+    const name = `${randomUUID()}.${EXT[mime]}`;
+    await mkdir(PUBLIC_DIR, { recursive: true });
+    await writeFile(path.join(PUBLIC_DIR, name), buffer, { flag: "wx" });
+    return { storage: "local", key: name, url: `/media-uploads/${name}` };
+  }
+  throw new Error("STORAGE_NOT_CONFIGURED");
+}
+
+export async function deletePublicImages(items: { storage: string; key: string }[]) {
+  const cloud = items.filter((i) => i.storage === "cloudinary").map((i) => i.key);
+  if (cloud.length && storageMode === "cloudinary") {
+    await cloudinary.api.delete_resources(cloud, { type: "upload", resource_type: "image" }).catch((e) => console.error("Image delete failed:", e));
+  }
+  for (const i of items.filter((i) => i.storage === "local")) {
+    if (/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(i.key)) await unlink(path.join(PUBLIC_DIR, i.key)).catch(() => {});
+  }
+}
+
+export const localPublicDir = PUBLIC_DIR;
 
 /** Check the real file type from its first bytes — the browser's claimed type can be faked. */
 export function sniffImage(buf: Buffer): "image/jpeg" | "image/png" | "image/webp" | null {

@@ -31,7 +31,7 @@ export async function api<T = unknown>(path: string, { method = 'GET', body, for
   let json: { success?: boolean; message?: string; field?: string; data?: T } = {}
   try { json = await res.json() } catch { /* empty or non-JSON body */ }
   if (!res.ok || json.success === false) {
-    if (res.status === 401 && path !== '/auth/me' && path !== '/auth/login') window.dispatchEvent(new Event('bf:signed-out'))
+    if (res.status === 401 && !['/auth/me', '/auth/login', '/vendor/me'].includes(path)) window.dispatchEvent(new Event('bf:signed-out'))
     throw new ApiError(json.message ?? 'Something went wrong. Please try again.', res.status, json.field)
   }
   return (json.data ?? json) as T

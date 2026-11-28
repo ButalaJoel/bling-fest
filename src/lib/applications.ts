@@ -1,11 +1,12 @@
 import { api, type ApiError } from './api'
 import { isEmail, isPhone, safeUrl } from './format'
-import { PARTICIPATION, BUSINESS_CATEGORIES } from '../config/site'
+import { PARTICIPATION, BUSINESS_CATEGORIES, DAY_OPTIONS, SITE } from '../config/site'
 
 export const PHOTO_LIMITS = { max: 6, bytes: 5 * 1024 * 1024, types: ['image/jpeg', 'image/png', 'image/webp'] as const }
 
 export type ApplicationInput = {
   participation: string
+  days: string
   brand_name: string
   full_name: string
   email: string
@@ -26,6 +27,7 @@ export function validate(v: ApplicationInput, photos: File[]): Errors {
   const e: Errors = {}
   const len = (s: string) => s.trim().length
   if (!PARTICIPATION.some((p) => p.value === v.participation)) e.participation = 'Choose how you want to take part.'
+  if (!DAY_OPTIONS.some((d) => d.value === v.days)) e.days = 'Choose which days you want a stall.'
   if (len(v.brand_name) < 2 || len(v.brand_name) > 120) e.brand_name = 'Enter your business or brand name.'
   if (len(v.full_name) < 2 || len(v.full_name) > 120) e.full_name = 'Enter your full name.'
   if (!isEmail(v.email) || len(v.email) > 200) e.email = 'Enter a valid email address.'
@@ -51,11 +53,12 @@ export function checkPhotos(files: File[]): string | null {
   return null
 }
 
-export type SubmitResult = { ok: true; reference: string } | { ok: false; error: string; field?: string }
+export type SubmitResult = { ok: true; reference: string; fee: number | null } | { ok: false; error: string; field?: string }
 
 export async function submitApplication(v: ApplicationInput, photos: File[], captchaToken = ''): Promise<SubmitResult> {
   const form = new FormData()
   form.set('participation', v.participation)
+  form.set('days', v.days)
   form.set('brand_name', v.brand_name.trim())
   form.set('full_name', v.full_name.trim())
   form.set('email', v.email.trim().toLowerCase())
@@ -69,8 +72,8 @@ export async function submitApplication(v: ApplicationInput, photos: File[], cap
   if (captchaToken) form.set('cf-turnstile-response', captchaToken)
   for (const p of photos) form.append('photos', p)
   try {
-    const r = await api<{ reference: string }>('/applications', { method: 'POST', form })
-    return { ok: true, reference: r.reference }
+    const r = await api<{ reference: string; fee_ugx: number }>('/applications', { method: 'POST', form })
+    return { ok: true, reference: r.reference, fee: r.fee_ugx ?? null }
   } catch (e) {
     const err = e as ApiError
     return { ok: false, error: err.message, field: err.field }
@@ -85,3 +88,20 @@ export async function fetchCaptchaSiteKey(): Promise<string | null> {
     return null
   }
 }
+
+export type Fees = { oneDay: number; bothDays: number }
+export async function fetchFees(): Promise<Fees> {
+  try {
+    const ev = await api<{ fee_one_day_ugx: number; fee_two_days_ugx: number } | null>('/event/current')
+    if (ev) return { oneDay: ev.fee_one_day_ugx, bothDays: ev.fee_two_days_ugx }
+  } catch { /* fall back to the defaults below */ }
+  return { ...SITE.fees }
+}
+
+export type ApplicationStatus = {
+  reference: string; brand_name: string; status: string; days: string | null; fee_ugx: number | null
+  payment_status: 'unpaid' | 'paid'; paid_at: string | null
+  payTo: { mtn: string | null; airtel: string | null; name: string | null; note: string | null } | null
+}
+export const checkStatus = (reference: string, email: string) =>
+  api<ApplicationStatus>('/applications/status', { method: 'POST', body: { reference, email } })

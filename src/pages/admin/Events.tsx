@@ -6,7 +6,7 @@ import Button from '../../components/ui/Button'
 import Notice from '../../components/ui/Notice'
 import { TextArea, TextInput } from '../../components/forms/Field'
 
-const blank: Omit<AdminEvent, 'id'> & { id?: string } = { slug: '', title: 'BLING FEST', theme: '', starts_on: '', ends_on: '', city: 'Kampala, Uganda', venue: '', summary: '', is_published: false }
+const blank: Omit<AdminEvent, 'id'> & { id?: string } = { slug: '', title: 'BLING FEST', theme: '', starts_on: '', ends_on: '', city: 'Kampala, Uganda', venue: '', summary: '', is_published: false, fee_one_day_ugx: 30000, fee_two_days_ugx: 60000 }
 
 export default function AdminEvents() {
   const [rows, setRows] = useState<AdminEvent[] | null>(null)
@@ -37,6 +37,8 @@ export default function AdminEvents() {
           <TextInput label="Ends" name="ends_on" type="date" required value={edit.ends_on} onChange={(e) => f('ends_on', e.target.value)} />
           <TextInput label="City" name="city" required maxLength={120} value={edit.city} onChange={(e) => f('city', e.target.value)} />
           <TextInput label="Venue" name="venue" maxLength={160} value={edit.venue ?? ''} onChange={(e) => f('venue', e.target.value)} hint="Leave empty until confirmed." />
+          <TextInput label="Stall fee, one day (UGX)" name="fee_one_day_ugx" inputMode="numeric" required value={String(edit.fee_one_day_ugx)} onChange={(e) => f('fee_one_day_ugx', Number(e.target.value.replace(/\D/g, '')) || 0)} />
+          <TextInput label="Stall fee, both days (UGX)" name="fee_two_days_ugx" inputMode="numeric" required value={String(edit.fee_two_days_ugx)} onChange={(e) => f('fee_two_days_ugx', Number(e.target.value.replace(/\D/g, '')) || 0)} />
           <div className="sm:col-span-2"><TextArea label="Summary" name="summary" maxLength={2000} value={edit.summary ?? ''} onChange={(e) => f('summary', e.target.value)} /></div>
           <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={edit.is_published} onChange={(e) => f('is_published', e.target.checked)} className="h-5 w-5 accent-purple" />Published on the site</label>
           <div className="flex gap-2 sm:justify-end"><Button variant="outline" size="sm" onClick={() => setEdit(null)}>Cancel</Button><Button type="submit" variant="purple" size="sm">Save</Button></div>
@@ -48,7 +50,7 @@ export default function AdminEvents() {
             <li key={r.id} className="hard-sm flex flex-wrap items-center justify-between gap-3 border-2 border-ink bg-white p-4">
               <div>
                 <p className="display text-2xl">{r.title}</p>
-                <p className="text-sm text-ink-soft">{formatRange(r.starts_on, r.ends_on)} • {r.city}{r.venue ? ` • ${r.venue}` : ' • venue TBA'}</p>
+                <p className="text-sm text-ink-soft">{formatRange(r.starts_on, r.ends_on)} • {r.city} • stalls UGX {r.fee_one_day_ugx.toLocaleString('en-US')} / {r.fee_two_days_ugx.toLocaleString('en-US')}{r.venue ? ` • ${r.venue}` : ' • no venue set'}</p>
               </div>
               <div className="flex items-center gap-3">
                 <span className={`wide rounded px-2 py-1 text-[9px] ${r.is_published ? 'bg-ok text-white' : 'bg-cream-deep'}`}>{r.is_published ? 'Published' : 'Draft'}</span>

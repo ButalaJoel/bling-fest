@@ -5,6 +5,7 @@ import Container from '../components/ui/Container'
 import SectionHeading from '../components/ui/SectionHeading'
 import Countdown from '../components/ui/Countdown'
 import Button from '../components/ui/Button'
+import VenuePartner from '../components/home/VenuePartner'
 import { FALLBACK_EVENT, fetchAnnouncements, fetchEvents, formatRange, type Announcement, type EventRow } from '../lib/public'
 import { formatDate } from '../lib/format'
 import { SITE } from '../config/site'
@@ -33,7 +34,7 @@ export default function Events() {
             <h2 className="display mt-2 text-6xl">{main.title}</h2>
             <ul className="mt-5 space-y-2 text-lg">
               <li className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-purple" />{formatRange(main.starts_on, main.ends_on)}</li>
-              <li className="flex items-center gap-2"><MapPin className="h-5 w-5 text-orange" />{main.city}{main.venue ? ` — ${main.venue}` : ' — venue to be announced'}</li>
+              <li className="flex items-center gap-2"><MapPin className="h-5 w-5 text-orange" />{main.venue ? `${main.venue}, ` : ''}{main.city}</li>
             </ul>
             {main.summary && <p className="mt-5 text-ink-soft">{main.summary}</p>}
             <Button to="/become-a-vendor" className="mt-6">Become a Vendor</Button>
@@ -80,6 +81,7 @@ export default function Events() {
           </div>
         </div>
       </Container>
+      <VenuePartner compact />
     </>
   )
 }

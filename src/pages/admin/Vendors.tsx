@@ -27,7 +27,7 @@ export default function Vendors() {
           <option value="">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}
         </select>
       </PageTitle>
-      <p className="mb-4 text-sm text-ink-soft">Approving an application creates a hidden vendor. Turn on <strong>Live</strong> to show it in the marketplace, and <strong>Featured</strong> to promote it.</p>
+      <p className="mb-4 text-sm text-ink-soft">Approving an application creates a hidden shop. After payment, send the vendor their shop login from the application page. Turn on <strong>Live</strong> to show the shop in the marketplace, and <strong>Featured</strong> to promote it.</p>
       {err && <div className="mb-4"><Notice tone="bad">{err}</Notice></div>}
       {!rows ? <p className="text-ink-soft">Loading…</p> : shown.length === 0 ? <p className="border-2 border-dashed border-ink p-10 text-center text-ink-soft">No vendors yet. Approve an application to create one.</p> : (
         <ul className="grid gap-3 md:grid-cols-2">
@@ -38,8 +38,16 @@ export default function Vendors() {
                   <p className="display truncate text-2xl">{v.name}</p>
                   <p className="text-xs text-ink-soft">{v.category} • {participationLabel(v.participation)}</p>
                   <p className="mt-1 truncate text-xs text-ink-soft">{v.contact_email} • {v.whatsapp}</p>
+                  <p className="mt-2 flex flex-wrap gap-1.5 text-[9px] font-bold uppercase">
+                    <span className={`rounded px-1.5 py-0.5 ${v.payment_status === 'paid' ? 'bg-ok text-white' : 'bg-orange'}`}>{v.payment_status === 'paid' ? 'Paid' : 'Unpaid'}</span>
+                    <span className={`rounded px-1.5 py-0.5 ${v.account_ready ? 'bg-purple text-cream' : 'bg-cream-deep'}`}>{v.account_ready ? 'Shop set up' : 'No shop login'}</span>
+                    <span className="rounded bg-cream-deep px-1.5 py-0.5">{v.product_count} products</span>
+                  </p>
                 </div>
-                {v.is_active && <Link to={`/marketplace/${v.slug}`} className="shrink-0 text-xs font-bold text-purple underline">View</Link>}
+                <div className="flex shrink-0 flex-col items-end gap-1 text-xs font-bold">
+                  {v.is_active && <Link to={`/marketplace/${v.slug}`} className="text-purple underline">View shop</Link>}
+                  {v.application_id && <Link to={`/admin/applications/${v.application_id}`} className="underline">Application</Link>}
+                </div>
               </div>
               <div className="mt-3 flex gap-4 text-sm">
                 <Toggle label="Live" on={v.is_active} onClick={() => toggle(v, 'is_active')} />

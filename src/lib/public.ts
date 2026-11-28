@@ -5,7 +5,11 @@ import { SITE } from '../config/site'
 export type PublicVendor = {
   id: string; slug: string; name: string; participation: string; category: string
   location: string | null; bio: string | null; whatsapp: string | null; social_link: string | null; is_featured: boolean
+  logo_url: string | null; product_count?: number
 }
+export type PublicProduct = { id: string; title: string; description?: string | null; category: string; price_ugx: number | null; photos: string[] }
+export type MarketProduct = PublicProduct & { vendor: string; vendor_slug: string; whatsapp: string | null }
+export type VendorWithProducts = PublicVendor & { products: PublicProduct[] }
 
 export type EventRow = { id: string; slug: string; title: string; theme: string | null; starts_on: string; ends_on: string; city: string; venue: string | null; summary: string | null }
 export type Announcement = { id: string; title: string; body: string; published_at: string }
@@ -20,8 +24,15 @@ export async function fetchVendors(): Promise<PublicVendor[]> {
   return api<PublicVendor[]>('/vendors').catch(() => [])
 }
 
-export async function fetchVendor(slug: string): Promise<PublicVendor | null> {
-  return api<PublicVendor>(`/vendors/${encodeURIComponent(slug)}`).catch(() => null)
+export async function fetchVendor(slug: string): Promise<VendorWithProducts | null> {
+  return api<VendorWithProducts>(`/vendors/${encodeURIComponent(slug)}`).catch(() => null)
+}
+
+export async function searchProducts(q: string, category: string, signal?: AbortSignal): Promise<MarketProduct[]> {
+  const p = new URLSearchParams()
+  if (q.trim()) p.set('q', q.trim())
+  if (category) p.set('category', category)
+  return api<MarketProduct[]>(`/products?${p}`, { signal })
 }
 
 export async function fetchEvents(): Promise<EventRow[]> {

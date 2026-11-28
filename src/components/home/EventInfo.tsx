@@ -21,7 +21,7 @@ export default function EventInfo() {
             <p className="display text-4xl sm:text-5xl">{SITE.name}: {SITE.theme}</p>
             <ul className="mt-5 space-y-3 text-[15px]">
               <li className="flex items-center gap-3"><CalendarDays className="h-5 w-5 text-purple" /> {SITE.dates.label}</li>
-              <li className="flex items-center gap-3"><MapPin className="h-5 w-5 text-orange" /> {SITE.city} — <span className="text-ink-soft">venue to be announced</span></li>
+              <li className="flex items-center gap-3"><MapPin className="h-5 w-5 text-orange" /> {SITE.venue}, {SITE.city}</li>
             </ul>
             <div className="mt-6"><Countdown target={SITE.countdownTarget} /></div>
             <Button to="/events" variant="ink" className="mt-6">Event details</Button>

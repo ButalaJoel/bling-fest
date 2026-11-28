@@ -6,6 +6,7 @@ import Featured from '../components/home/Featured'
 import CommunityPreview from '../components/home/Community'
 import EventInfo from '../components/home/EventInfo'
 import VendorCTA from '../components/home/VendorCTA'
+import VenuePartner from '../components/home/VenuePartner'
 import { usePageTitle } from '../lib/usePageTitle'
 
 export default function Home() {
@@ -19,6 +20,7 @@ export default function Home() {
       <Featured />
       <CommunityPreview />
       <EventInfo />
+      <VenuePartner />
       <VendorCTA />
     </>
   )

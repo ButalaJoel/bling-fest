@@ -12,6 +12,8 @@ import authRoutes from "./routes/auth.js";
 import applicationRoutes from "./routes/applications.js";
 import publicRoutes from "./routes/public.js";
 import adminRoutes from "./routes/admin.js";
+import vendorRoutes from "./routes/vendor.js";
+import { localPublicDir, storageMode } from "./lib/storage.js";
 
 // Structure ported from vana-power-mart/server/src/app.ts.
 // Difference: this server ALSO serves the website, so the site and API share one origin.
@@ -68,8 +70,12 @@ app.get("/api/health", async (_req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/applications", applicationRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/vendor", vendorRoutes);
 app.use("/api", publicRoutes);
 app.use("/api", (_req, res) => { res.status(404).json({ success: false, message: "API route not found." }); });
+
+// Development only: shop images saved on disk when Cloudinary isn't configured.
+if (storageMode === "local") app.use("/media-uploads", express.static(localPublicDir, { index: false, dotfiles: "deny", maxAge: "1h" }));
 
 // Website (built frontend) -----------------------------------------------------------------
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -86,7 +92,7 @@ app.use((error: Error & { status?: number; type?: string; code?: string }, _req:
   if (error.type === "entity.parse.failed") return void res.status(400).json({ success: false, message: "Invalid request." });
   if (error.type === "entity.too.large") return void res.status(413).json({ success: false, message: "Request too large." });
   if (error.code === "LIMIT_FILE_SIZE") return void res.status(400).json({ success: false, field: "photos", message: "Each photo must be 5 MB or smaller." });
-  if (error.code === "LIMIT_FILE_COUNT" || error.code === "LIMIT_UNEXPECTED_FILE") return void res.status(400).json({ success: false, field: "photos", message: "Up to 6 photos." });
+  if (error.code === "LIMIT_FILE_COUNT" || error.code === "LIMIT_UNEXPECTED_FILE") return void res.status(400).json({ success: false, field: "photos", message: "Too many photos for this form." });
   if (error.code?.startsWith("LIMIT_")) return void res.status(400).json({ success: false, message: "Request too large." });
   if (error.message === "BAD_FILE_TYPE") return void res.status(400).json({ success: false, field: "photos", message: "Photos must be JPG, PNG or WebP." });
   console.error("Unhandled error:", error);

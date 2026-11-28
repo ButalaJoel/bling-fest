@@ -6,11 +6,20 @@ export const SITE = {
   pillars: 'ART EXHIBITION • RUNWAY • MARKET',
   tagline: ['Discover', 'Connect', 'Create', 'Sell'],
   city: 'Kampala, Uganda',
-  // Venue is not confirmed yet. Leave null until the organisers confirm it.
-  venue: null as string | null,
-  dates: { label: '12–13 December 2026', start: '2026-12-12', end: '2026-12-13' },
-  // Countdown targets the start of 12 Dec in Kampala time (EAT, UTC+3). No start hour is confirmed.
-  countdownTarget: '2026-12-12T00:00:00+03:00',
+  venue: 'BushPig Hostel and Bar' as string | null,
+  // Venue partner: the venue is provided in exchange for promotion on the site.
+  venuePartner: {
+    name: 'BushPig Hostel and Bar',
+    // Fill these in when confirmed. Empty = the button is hidden (never a guessed address).
+    website: '' as string,
+    instagram: '' as string,
+    mapsUrl: '' as string,
+  },
+  dates: { label: '19–20 December 2026', start: '2026-12-19', end: '2026-12-20' },
+  // Countdown targets the start of 19 Dec in Kampala time (EAT, UTC+3). No start hour is confirmed.
+  countdownTarget: '2026-12-19T00:00:00+03:00',
+  // Stall fees (the server is the authority and reads them from the event; these are display defaults).
+  fees: { oneDay: 30000, bothDays: 60000 },
   instagram: '',
   whatsapp: '',
 } as const
@@ -68,3 +77,13 @@ export const STATUSES = [
 
 export type AppStatus = (typeof STATUSES)[number]['value']
 export const statusLabel = (v: string) => STATUSES.find((s) => s.value === v)?.label ?? v
+
+export const DAY_OPTIONS = [
+  { value: 'day1', label: 'Saturday 19 Dec', short: 'Day 1' },
+  { value: 'day2', label: 'Sunday 20 Dec', short: 'Day 2' },
+  { value: 'both', label: 'Both days', short: 'Both days' },
+] as const
+export type DayOption = (typeof DAY_OPTIONS)[number]['value']
+export const dayLabel = (v: string | null | undefined) => DAY_OPTIONS.find((d) => d.value === v)?.label ?? '—'
+
+export const ugx = (n: number | null | undefined) => (n === null || n === undefined ? '—' : `UGX ${n.toLocaleString('en-US')}`)

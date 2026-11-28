@@ -29,7 +29,7 @@ export default function Hero() {
           </div>
           <dl className="mt-6 flex flex-col gap-2 text-[15px] font-semibold sm:flex-row sm:gap-6">
             <div className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-purple" /><dt className="sr-only">Date</dt><dd>{SITE.dates.label}</dd></div>
-            <div className="flex items-center gap-2"><MapPin className="h-5 w-5 text-orange" /><dt className="sr-only">Location</dt><dd>{SITE.city}</dd></div>
+            <div className="flex items-center gap-2"><MapPin className="h-5 w-5 text-orange" /><dt className="sr-only">Venue</dt><dd>{SITE.venue}, Kampala</dd></div>
           </dl>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
             <Button to="/explore" variant="purple" size="lg">Explore the Experience <ArrowRight className="h-4 w-4" /></Button>
@@ -52,7 +52,7 @@ export default function Hero() {
           <PhotoPrint src="/media/perfume-set.jpg" alt="Perfume bottles" tilt={7} className="absolute bottom-[14%] right-[1%] w-[28%]" />
           <Sparkle className="absolute right-[10%] top-[3%] h-10 w-10 text-purple" />
           <div className="absolute left-[16%] top-[52%] -rotate-3 bg-ink px-3 py-2">
-            <p className="display text-xl text-cream sm:text-3xl">Kampala • Coming soon</p>
+            <p className="display text-xl text-cream sm:text-3xl">BushPig • 19–20 Dec</p>
           </div>
         </div>
       </Container>

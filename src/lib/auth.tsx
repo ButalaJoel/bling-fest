@@ -6,12 +6,12 @@ export type Admin = { id: string; email: string; name: string; role: Role }
 
 type AuthState = {
   admin: Admin | null | undefined // undefined = still checking
-  signIn: (email: string, password: string) => Promise<void>
+  signIn: (email: string, password: string) => Promise<'admin' | 'vendor'>
   signOut: () => Promise<void>
   refresh: () => Promise<void>
 }
 
-const AuthContext = createContext<AuthState>({ admin: null, signIn: async () => {}, signOut: async () => {}, refresh: async () => {} })
+const AuthContext = createContext<AuthState>({ admin: null, signIn: async () => 'admin', signOut: async () => {}, refresh: async () => {} })
 
 // The session lives in an httpOnly cookie the page can't read; we ask the server who we are.
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -34,8 +34,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh])
 
   const signIn = async (email: string, password: string) => {
-    await api('/auth/login', { method: 'POST', body: { email, password } })
-    await refresh()
+    const r = await api<{ kind: 'admin' | 'vendor' }>('/auth/login', { method: 'POST', body: { email, password } })
+    if (r.kind === 'admin') await refresh()
+    return r.kind
   }
   const signOut = async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => {})

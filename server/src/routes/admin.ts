@@ -1,7 +1,10 @@
 import { Router, type Response } from "express";
 import { query, tx } from "../lib/db.js";
 import { audit } from "../lib/audit.js";
-import { PARTICIPATION, STATUSES } from "../lib/constants.js";
+import { PARTICIPATION, SETTING_KEYS, STATUSES } from "../lib/constants.js";
+import { getSettings, setSetting } from "../lib/settings.js";
+import { hashToken, newToken, SETUP_LINK_HOURS } from "../lib/tokens.js";
+import { env } from "../lib/env.js";
 import { readLocalPhoto, signedPhotoUrl } from "../lib/storage.js";
 import { createSlug, isUuid, readBool, readDate, readOneOf, readText, ValidationError } from "../lib/validation.js";
 import { requireAuth, requireRole, type AuthedRequest } from "../middleware/auth.js";
@@ -70,7 +73,11 @@ router.get("/applications/:id", async (req, res) => {
     query("select id from application_photos where application_id = $1 order by position", [req.params.id]),
     query("select id, author_email, body, created_at from application_notes where application_id = $1 order by created_at", [req.params.id]),
   ]);
-  res.json({ success: true, data: { ...rows[0], photos: photos.rows.map((p) => `/api/admin/photos/${p.id}`), notes: notes.rows } });
+  const { rows: shop } = await query(
+    `select v.id as vendor_id, v.slug, v.is_active as vendor_live, a.id as account_id, (a.password_hash is not null) as account_ready,
+            (select max(t.expires_at) from account_tokens t where t.account_id = a.id and t.used_at is null and t.expires_at > now()) as link_expires_at
+       from vendors v left join vendor_accounts a on a.vendor_id = v.id where v.application_id = $1`, [req.params.id]);
+  res.json({ success: true, data: { ...rows[0], photos: photos.rows.map((p) => `/api/admin/photos/${p.id}`), notes: notes.rows, shop: shop[0] ?? null } });
 });
 
 router.patch("/applications/:id/status", limitAdminWrites, canManage, async (req: AuthedRequest, res) => {
@@ -136,7 +143,11 @@ router.get("/photos/:id", async (req, res) => {
 // Vendors --------------------------------------------------------------------------------
 router.get("/vendors", async (_req, res) => {
   const { rows } = await query(
-    "select id, slug, name, participation, category, location, whatsapp, contact_email, is_active, is_featured, created_at from vendors order by created_at desc");
+    `select v.id, v.slug, v.name, v.participation, v.category, v.location, v.whatsapp, v.contact_email, v.is_active, v.is_featured, v.created_at,
+            app.payment_status, app.id as application_id, (acc.password_hash is not null) as account_ready,
+            (select count(*)::int from products p where p.vendor_id = v.id) as product_count
+       from vendors v left join applications app on app.id = v.application_id left join vendor_accounts acc on acc.vendor_id = v.id
+      order by v.created_at desc`);
   res.json({ success: true, data: rows });
 });
 
@@ -160,7 +171,7 @@ router.patch("/vendors/:id", limitAdminWrites, canManage, async (req: AuthedRequ
 router.get("/events", async (_req, res) => {
   const { rows } = await query(
     `select id, slug, title, theme, to_char(starts_on, 'YYYY-MM-DD') as starts_on, to_char(ends_on, 'YYYY-MM-DD') as ends_on,
-            city, venue, summary, is_published from events order by starts_on`);
+            city, venue, summary, is_published, fee_one_day_ugx, fee_two_days_ugx from events order by starts_on`);
   res.json({ success: true, data: rows });
 });
 
@@ -176,7 +187,16 @@ function readEvent(b: Record<string, unknown>) {
     venue: readText(b.venue, "venue", "Venue", { max: 160 }),
     summary: readText(b.summary, "summary", "Summary", { max: 2000 }),
     published: readBool(b.is_published ?? false, "is_published"),
+    fee1: readFee(b.fee_one_day_ugx, "fee_one_day_ugx", 30000),
+    fee2: readFee(b.fee_two_days_ugx, "fee_two_days_ugx", 60000),
   };
+}
+
+function readFee(v: unknown, field: string, fallback: number) {
+  if (v === undefined || v === null || v === "") return fallback;
+  const n = Number(String(v).replace(/[\s,]/g, ""));
+  if (!Number.isInteger(n) || n < 0 || n > 10_000_000) throw new ValidationError("Fees must be whole shillings.", field);
+  return n;
 }
 
 router.post("/events", limitAdminWrites, canManage, async (req: AuthedRequest, res) => {
@@ -184,8 +204,8 @@ router.post("/events", limitAdminWrites, canManage, async (req: AuthedRequest, r
   let slug = createSlug(`${e.title}-${e.starts}`) || "event";
   for (let n = 2; (await query("select 1 from events where slug = $1", [slug])).rows.length; n++) slug = `${createSlug(`${e.title}-${e.starts}`)}-${n}`;
   const { rows } = await query(
-    `insert into events (slug, title, theme, starts_on, ends_on, city, venue, summary, is_published)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`, [slug, e.title, e.theme, e.starts, e.ends, e.city, e.venue, e.summary, e.published]);
+    `insert into events (slug, title, theme, starts_on, ends_on, city, venue, summary, is_published, fee_one_day_ugx, fee_two_days_ugx)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`, [slug, e.title, e.theme, e.starts, e.ends, e.city, e.venue, e.summary, e.published, e.fee1, e.fee2]);
   await audit(req.admin!.email, "event.create", "event", rows[0].id, { title: e.title }, req.ip);
   res.status(201).json({ success: true });
 });
@@ -194,8 +214,9 @@ router.patch("/events/:id", limitAdminWrites, canManage, async (req: AuthedReque
   if (!isUuid(req.params.id)) return notFound(res);
   let e; try { e = readEvent(req.body ?? {}); } catch (err) { return bad(res, err); }
   const { rowCount } = await query(
-    `update events set title=$2, theme=$3, starts_on=$4, ends_on=$5, city=$6, venue=$7, summary=$8, is_published=$9 where id = $1`,
-    [req.params.id, e.title, e.theme, e.starts, e.ends, e.city, e.venue, e.summary, e.published]);
+    `update events set title=$2, theme=$3, starts_on=$4, ends_on=$5, city=$6, venue=$7, summary=$8, is_published=$9,
+                       fee_one_day_ugx=$10, fee_two_days_ugx=$11 where id = $1`,
+    [req.params.id, e.title, e.theme, e.starts, e.ends, e.city, e.venue, e.summary, e.published, e.fee1, e.fee2]);
   if (!rowCount) return notFound(res);
   await audit(req.admin!.email, "event.update", "event", req.params.id as string, { title: e.title }, req.ip);
   res.json({ success: true });
@@ -236,6 +257,130 @@ router.delete("/announcements/:id", limitAdminWrites, canManage, async (req: Aut
   const { rowCount } = await query("delete from announcements where id = $1", [req.params.id]);
   if (!rowCount) return notFound(res);
   await audit(req.admin!.email, "announcement.delete", "announcement", req.params.id as string, undefined, req.ip);
+  res.json({ success: true });
+});
+
+// Payments (Mobile Money, confirmed by the team) ---------------------------------------------
+router.post("/applications/:id/payment", limitAdminWrites, canManage, async (req: AuthedRequest, res) => {
+  if (!isUuid(req.params.id)) return notFound(res);
+  let ref: string;
+  const amount = Number(String(req.body?.amount_ugx ?? "").replace(/[\s,]/g, ""));
+  try {
+    ref = readText(req.body?.payment_ref, "payment_ref", "Mobile Money transaction ID", { required: true, min: 4, max: 80 })!;
+    if (!/^[A-Za-z0-9.\-_ /]+$/.test(ref)) throw new ValidationError("Use the transaction ID exactly as it appears in the Mobile Money message.", "payment_ref");
+    if (!Number.isInteger(amount) || amount < 0 || amount > 10_000_000) throw new ValidationError("Enter the amount in shillings.", "amount_ugx");
+  } catch (e) { return bad(res, e); }
+  const { rows } = await query<{ status: string; payment_status: string; fee_ugx: number | null; reference: string }>(
+    "select status, payment_status, fee_ugx, reference from applications where id = $1", [req.params.id]);
+  const app = rows[0];
+  if (!app) return notFound(res);
+  if (app.status !== "approved") return void res.status(400).json({ success: false, message: "Approve the application before recording a payment." });
+  if (app.payment_status === "paid") return void res.status(400).json({ success: false, message: "This payment is already recorded." });
+  // Verify the amount on the server against the fee for the days they chose.
+  if (app.fee_ugx !== null && amount !== app.fee_ugx) {
+    return void res.status(400).json({ success: false, field: "amount_ugx", message: `The stall fee for this application is UGX ${app.fee_ugx.toLocaleString("en-US")}. Check the amount received.` });
+  }
+  try {
+    await query(
+      `update applications set payment_status = 'paid', paid_amount_ugx = $2, payment_ref = $3, paid_at = now(), paid_confirmed_by = $4
+        where id = $1 and payment_status = 'unpaid'`, [req.params.id, amount, ref, req.admin!.email]);
+  } catch (e) {
+    if ((e as { code?: string }).code === "23505") return void res.status(400).json({ success: false, field: "payment_ref", message: "That transaction ID is already recorded for another application." });
+    throw e;
+  }
+  await audit(req.admin!.email, "payment.recorded", "application", req.params.id as string, { amount, ref, reference: app.reference }, req.ip);
+  res.json({ success: true });
+});
+
+// Undo a wrongly recorded payment. Owner only; kept in the audit log.
+router.delete("/applications/:id/payment", limitAdminWrites, requireRole("owner"), async (req: AuthedRequest, res) => {
+  if (!isUuid(req.params.id)) return notFound(res);
+  const { rows } = await query<{ payment_ref: string; paid_amount_ugx: number }>(
+    `update applications a set payment_status = 'unpaid', paid_amount_ugx = null, payment_ref = null, paid_at = null, paid_confirmed_by = null
+       from (select id, payment_ref, paid_amount_ugx from applications where id = $1 and payment_status = 'paid') old
+      where a.id = old.id returning old.payment_ref, old.paid_amount_ugx`, [req.params.id]);
+  if (!rows[0]) return notFound(res);
+  await audit(req.admin!.email, "payment.undone", "application", req.params.id as string, { was: rows[0] }, req.ip);
+  res.json({ success: true });
+});
+
+// Shop login: only after payment is confirmed. Returns a one-time link to send to the vendor.
+router.post("/applications/:id/shop-link", limitAdminWrites, canManage, async (req: AuthedRequest, res) => {
+  if (!isUuid(req.params.id)) return notFound(res);
+  const { rows } = await query<{ email: string; status: string; payment_status: string; vendor_id: string | null; full_name: string; brand_name: string; phone: string }>(
+    `select a.email, a.status, a.payment_status, v.id as vendor_id, a.full_name, a.brand_name, a.phone
+       from applications a left join vendors v on v.application_id = a.id where a.id = $1`, [req.params.id]);
+  const app = rows[0];
+  if (!app) return notFound(res);
+  if (app.status !== "approved" || app.payment_status !== "paid" || !app.vendor_id) {
+    return void res.status(400).json({ success: false, message: "Shop logins are created only after the application is approved and payment is confirmed." });
+  }
+  const { rows: isAdmin } = await query("select 1 from admins where email = $1", [app.email]);
+  if (isAdmin.length) return void res.status(400).json({ success: false, message: "That email belongs to a team account. Use a different email for the shop." });
+
+  const token = newToken();
+  const result = await tx(async (c) => {
+    let { rows: acc } = await c.query<{ id: string; password_hash: string | null; vendor_id: string }>(
+      "select id, password_hash, vendor_id from vendor_accounts where vendor_id = $1 or email = $2", [app.vendor_id, app.email]);
+    if (acc.length && acc.some((a) => a.vendor_id !== app.vendor_id)) return { error: "That email is already used by another shop." };
+    if (!acc.length) {
+      acc = (await c.query("insert into vendor_accounts (vendor_id, email, created_by) values ($1, $2, $3) returning id, password_hash, vendor_id",
+        [app.vendor_id, app.email, req.admin!.email])).rows;
+    }
+    const account = acc[0];
+    // Any older unused link stops working when a new one is made.
+    await c.query("update account_tokens set used_at = now() where account_id = $1 and used_at is null", [account.id]);
+    const purpose = account.password_hash ? "reset" : "setup";
+    const { rows: t } = await c.query<{ expires_at: string }>(
+      `insert into account_tokens (account_id, token_hash, purpose, expires_at, created_by)
+       values ($1, $2, $3, now() + ($4 || ' hours')::interval, $5) returning expires_at`,
+      [account.id, hashToken(token), purpose, String(SETUP_LINK_HOURS), req.admin!.email]);
+    return { accountId: account.id, purpose, expires_at: t[0].expires_at };
+  });
+  if ("error" in result) return void res.status(400).json({ success: false, message: result.error });
+  const site = env("SITE_URL") ?? `${req.protocol}://${req.get("host")}`;
+  await audit(req.admin!.email, `shop_link.${result.purpose}`, "vendor_account", result.accountId, undefined, req.ip);
+  res.json({ success: true, data: { link: `${site.replace(/\/$/, "")}/shop/setup#${token}`, purpose: result.purpose, expires_at: result.expires_at, phone: app.phone, name: app.full_name, brand: app.brand_name } });
+});
+
+// Settings (Mobile Money details shown to approved applicants) --------------------------------
+router.get("/settings", async (_req, res) => {
+  res.json({ success: true, data: await getSettings() });
+});
+
+router.put("/settings", limitAdminWrites, canManage, async (req: AuthedRequest, res) => {
+  try {
+    const b = req.body ?? {};
+    const vals: Record<string, string> = {};
+    for (const k of SETTING_KEYS) {
+      if (b[k] === undefined) continue;
+      const max = k === "payment_note" ? 500 : 80;
+      vals[k] = readText(b[k], k, k.replace(/_/g, " "), { max }) ?? "";
+    }
+    for (const k of ["momo_mtn_number", "momo_airtel_number"] as const) {
+      if (vals[k] && !/^\+?[0-9 ]{9,16}$/.test(vals[k])) throw new ValidationError("Enter a valid phone number.", k);
+    }
+    for (const [k, v] of Object.entries(vals)) await setSetting(k as (typeof SETTING_KEYS)[number], v, req.admin!.email);
+    await audit(req.admin!.email, "settings.update", "settings", null, { keys: Object.keys(vals) }, req.ip);
+    res.json({ success: true });
+  } catch (e) { bad(res, e); }
+});
+
+// Product moderation ------------------------------------------------------------------------
+router.get("/products", async (_req, res) => {
+  const { rows } = await query(
+    `select p.id, p.title, p.category, p.price_ugx, p.is_published, p.hidden_by_admin, p.created_at, v.name as vendor, v.slug as vendor_slug,
+            (select url from product_photos ph where ph.product_id = p.id order by position limit 1) as photo
+       from products p join vendors v on v.id = p.vendor_id order by p.created_at desc limit 500`);
+  res.json({ success: true, data: rows });
+});
+
+router.patch("/products/:id", limitAdminWrites, canManage, async (req: AuthedRequest, res) => {
+  if (!isUuid(req.params.id)) return notFound(res);
+  let hidden; try { hidden = readBool(req.body?.hidden_by_admin, "hidden_by_admin"); } catch (e) { return bad(res, e); }
+  const { rowCount } = await query("update products set hidden_by_admin = $2 where id = $1", [req.params.id, hidden]);
+  if (!rowCount) return notFound(res);
+  await audit(req.admin!.email, hidden ? "product.hidden" : "product.unhidden", "product", req.params.id as string, undefined, req.ip);
   res.json({ success: true });
 });
 

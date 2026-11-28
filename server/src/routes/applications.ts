@@ -1,26 +1,18 @@
 import { Router } from "express";
-import multer from "multer";
 import { randomUUID } from "node:crypto";
 import { query, tx } from "../lib/db.js";
 import { audit } from "../lib/audit.js";
-import { BUSINESS_CATEGORIES, PARTICIPATION, PHOTO } from "../lib/constants.js";
-import { deleteCloudinaryPhotos, savePhoto, sniffImage, storageMode } from "../lib/storage.js";
+import { BUSINESS_CATEGORIES, DAYS, PARTICIPATION, PHOTO } from "../lib/constants.js";
+import { assertRealImages, imageUpload } from "../lib/uploads.js";
+import { currentEvent, feeFor } from "../lib/fees.js";
+import { getSettings } from "../lib/settings.js";
+import { deleteCloudinaryPhotos, savePhoto, storageMode } from "../lib/storage.js";
 import { readEmail, readOneOf, readPhone, readText, readUrl, ValidationError } from "../lib/validation.js";
-import { limitApplications } from "../middleware/rateLimits.js";
+import { limitApplications, limitStatusLookup } from "../middleware/rateLimits.js";
 import { verifyCaptcha } from "../lib/captcha.js";
 
-// Upload handling adapted from vana-power-mart/server/src/routes/uploads.ts:
-// memory storage, strict size/count limits, then the real type is checked from the bytes.
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: PHOTO.maxBytes, files: PHOTO.maxFiles, fields: 20, fieldSize: 4000, parts: 30 },
-  fileFilter: (_req, file, cb) => {
-    if (file.fieldname !== "photos" || !(PHOTO.types as readonly string[]).includes(file.mimetype)) {
-      return cb(new Error("BAD_FILE_TYPE"));
-    }
-    cb(null, true);
-  },
-});
+// Upload handling adapted from vana-power-mart/server/src/routes/uploads.ts (shared in lib/uploads.ts).
+const upload = imageUpload(PHOTO.maxFiles);
 
 const router = Router();
 
@@ -34,6 +26,7 @@ router.post("/", limitApplications, upload.array("photos", PHOTO.maxFiles), asyn
   try {
     input = {
       participation: readOneOf(b.participation, "participation", "Participation category", PARTICIPATION),
+      days: readOneOf(b.days, "days", "Days option", DAYS),
       brandName: readText(b.brand_name, "brand_name", "Business or brand name", { required: true, min: 2, max: 120 })!,
       fullName: readText(b.full_name, "full_name", "Full name", { required: true, min: 2, max: 120 })!,
       email: readEmail(b.email),
@@ -56,12 +49,13 @@ router.post("/", limitApplications, upload.array("photos", PHOTO.maxFiles), asyn
   }
 
   const files = (req.files as Express.Multer.File[] | undefined) ?? [];
-  for (const f of files) {
-    const real = sniffImage(f.buffer);
-    if (!real || real !== f.mimetype) {
-      return void res.status(400).json({ success: false, field: "photos", message: `${f.originalname.slice(0, 60)} isn't a valid JPG, PNG or WebP image.` });
-    }
+  try { assertRealImages(files); } catch (e) {
+    if (e instanceof ValidationError) return void res.status(400).json({ success: false, field: e.field, message: e.message });
+    throw e;
   }
+  const ev = await currentEvent();
+  if (!ev) return void res.status(503).json({ success: false, message: "Applications are closed right now." });
+  const fee = feeFor(ev, input.days);
   if (files.length && storageMode === "none") {
     return void res.status(503).json({ success: false, message: "Photo uploads are temporarily unavailable. Please try again later." });
   }
@@ -86,10 +80,10 @@ router.post("/", limitApplications, upload.array("photos", PHOTO.maxFiles), asyn
     await tx(async (c) => {
       await c.query(
         `insert into applications (id, reference, participation, brand_name, full_name, email, phone, location,
-           business_category, description, social_link, additional_info, consent)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,true)`,
+           business_category, description, social_link, additional_info, consent, days, fee_ugx)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,true,$13,$14)`,
         [id, reference, input.participation, input.brandName, input.fullName, input.email, input.phone, input.location,
-         input.businessCategory, input.description, input.socialLink, input.additionalInfo]);
+         input.businessCategory, input.description, input.socialLink, input.additionalInfo, input.days, fee]);
       for (const [i, p] of saved.entries()) {
         await c.query(
           "insert into application_photos (application_id, storage, storage_key, mime_type, bytes, position) values ($1,$2,$3,$4,$5,$6)",
@@ -103,7 +97,28 @@ router.post("/", limitApplications, upload.array("photos", PHOTO.maxFiles), asyn
     return void res.status(500).json({ success: false, message: "We could not send your application. Please try again." });
   }
 
-  res.status(201).json({ success: true, reference });
+  res.status(201).json({ success: true, reference, fee_ugx: fee, days: input.days });
+});
+
+// Applicant checks their own application: needs BOTH the reference and the email used.
+// Same "not found" answer for any mismatch, so it can't be used to discover applications.
+router.post("/status", limitStatusLookup, async (req, res) => {
+  const ref = typeof req.body?.reference === "string" ? req.body.reference.trim().toUpperCase().replace(/^#/, "") : "";
+  let email = "";
+  try { email = readEmail(req.body?.email); } catch { /* treated as not found */ }
+  const notFound = () => res.status(404).json({ success: false, message: "We couldn't find an application with that reference and email." });
+  if (!/^[A-Z0-9]{8}$/.test(ref) || !email) return void notFound();
+  const { rows } = await query<{ reference: string; brand_name: string; status: string; days: string | null; fee_ugx: number | null; payment_status: string; paid_at: string | null }>(
+    `select reference, brand_name, status, days, fee_ugx, payment_status, paid_at from applications where reference = $1 and email = $2`, [ref, email]);
+  const a = rows[0];
+  if (!a) return void notFound();
+  // Mobile Money details are only shown to approved applicants who still need to pay.
+  let payTo = null;
+  if (a.status === "approved" && a.payment_status === "unpaid") {
+    const s = await getSettings();
+    payTo = { mtn: s.momo_mtn_number || null, airtel: s.momo_airtel_number || null, name: s.momo_account_name || null, note: s.payment_note || null };
+  }
+  res.json({ success: true, data: { ...a, payTo } });
 });
 
 export default router;

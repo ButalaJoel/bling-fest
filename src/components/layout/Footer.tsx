@@ -31,9 +31,10 @@ export default function Footer() {
             <li><Link to="/become-a-vendor" className="hover:text-orange">Become a Vendor</Link></li>
             <li><Link to="/become-a-vendor?category=fashion_runway" className="hover:text-orange">Apply for the Runway</Link></li>
             <li><Link to="/become-a-vendor?category=art_exhibition" className="hover:text-orange">Exhibit your Art</Link></li>
-            <li><Link to="/sign-in" className="hover:text-orange">Sign In</Link></li>
+            <li><Link to="/application-status" className="hover:text-orange">Check application status</Link></li>
+            <li><Link to="/sign-in" className="hover:text-orange">Vendor & team sign in</Link></li>
           </ul>
-          <p className="mt-6 text-sm text-cream/70">{SITE.dates.label}<br />{SITE.city}<br /><span className="text-cream/50">Venue to be announced</span></p>
+          <p className="mt-6 text-sm text-cream/70">{SITE.dates.label}<br />{SITE.venue}<br />{SITE.city}</p>
         </div>
       </Container>
       <div className="border-t border-cream/10">
