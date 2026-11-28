@@ -26,8 +26,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // Checked only where it matters (dashboard, sign-in) — not on every public page view.
   useEffect(() => {
-    refresh()
     const onOut = () => setAdmin(null)
     window.addEventListener('bf:signed-out', onOut)
     return () => window.removeEventListener('bf:signed-out', onOut)

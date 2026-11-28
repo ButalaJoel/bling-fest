@@ -28,7 +28,7 @@ let n = 0;
 function appForm(over: Record<string, string> = {}, files: { name: string; type: string; data: Buffer }[] = []) {
   const f = new FormData();
   const base: Record<string, string> = {
-    participation: "other_sme", brand_name: "SECURITY TEST — delete me", full_name: "Security Test",
+    participation: "other_sme", days: "day1", brand_name: "SECURITY TEST — delete me", full_name: "Security Test",
     email: `security-test-${Date.now()}-${n++}@example.com`, phone: "0772123456", location: "Kampala",
     business_category: "Other", description: "Automated security test application. Please delete.", consent: "true",
   };
@@ -81,6 +81,49 @@ for (const [name, tok] of [["wrong secret", forged], ['alg "none"', noneAlg]] as
   check("Photo over 5 MB rejected", r.status === 400 || r.status === 413, `got ${r.status}`);
   r = await submit(appForm({}, Array.from({ length: 7 }, (_, i) => ({ name: `${i}.jpg`, type: "image/jpeg", data: JPEG }))));
   check("7 photos rejected (max 6)", r.status === 400, `got ${r.status}`);
+}
+
+// --- Vendor shops, payments, setup links (added with vendor accounts) ------------------------
+for (const [method, path] of [["GET", "/api/vendor/shop"], ["GET", "/api/vendor/products"], ["POST", "/api/vendor/products"], ["GET", "/api/admin/settings"], ["POST", "/api/admin/applications/00000000-0000-0000-0000-000000000000/payment"], ["POST", "/api/admin/applications/00000000-0000-0000-0000-000000000000/shop-link"]] as const) {
+  const r = await fetch(BASE + path, { method, headers: { ...H, "Content-Type": "application/json" }, body: method === "POST" ? "{}" : undefined });
+  check(`Anonymous blocked from ${method} ${path.replace(/0{8}-[0-9-]+/, ":id")}`, r.status === 401, `got ${r.status}`);
+}
+{
+  const r = await fetch(`${BASE}/api/vendor/setup`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ token: "A".repeat(43), password: "Strong-Pass-2026!" }) });
+  check("Made-up shop setup link is refused", r.status === 400, `got ${r.status}`);
+  const s = await fetch(`${BASE}/api/applications/status`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ reference: "ABCDEF12", email: "nobody@example.com" }) });
+  check("Status lookup needs the right reference AND email", s.status === 404, `got ${s.status}`);
+  const vtok = jwt.sign({ sub: "00000000-0000-0000-0000-000000000000", v: 0, k: "v" }, "wrong-secret-wrong-secret-wrong-secret-123");
+  const v = await fetch(`${BASE}/api/vendor/shop`, { headers: { Cookie: `bf_vendor=${vtok}; __Host-bf_vendor=${vtok}` } });
+  check("Forged vendor session rejected", v.status === 401, `got ${v.status}`);
+  const q = await fetch(`${BASE}/api/products?q=${encodeURIComponent("zz' or 'a'='a")}`);
+  const qRows = q.ok ? ((await q.json()) as { data: unknown[] }).data.length : -1;
+  check("Marketplace search treats injection as plain text", q.ok && qRows === 0, `status ${q.status}, rows ${qRows}`);
+}
+const vendor = await login(process.env.VENDOR_EMAIL, process.env.VENDOR_PASSWORD);
+if (vendor) {
+  const v = vendor.replace(/^(__Host-)?bf_vendor=/, "");
+  const r = await fetch(`${BASE}/api/admin/stats`, { headers: { Cookie: `bf_session=${v}; __Host-bf_session=${v}` } });
+  check("A vendor's own session can't open the team dashboard", r.status === 401, `got ${r.status}`);
+  const other = await fetch(`${BASE}/api/vendor/products/00000000-0000-4000-8000-000000000000`, { method: "DELETE", headers: { ...H, Cookie: vendor } });
+  check("Vendor can't delete a product that isn't theirs", other.status === 404, `got ${other.status}`);
+} else {
+  results.push("SKIP  Vendor checks (set VENDOR_EMAIL / VENDOR_PASSWORD)");
+}
+
+// --- SEO basics (SOP) ---------------------------------------------------------------------------
+{
+  const home = await (await fetch(`${BASE}/`)).text();
+  check("Home page source contains the real text", home.includes("Vendors wanted") && home.includes("BushPig"));
+  check("Home page has canonical + Event structured data", home.includes('rel="canonical"') && home.includes('"@type":"Event"'));
+  const robots = await (await fetch(`${BASE}/robots.txt`)).text();
+  check("robots.txt blocks admin and shop areas", robots.includes("Disallow: /admin") && robots.includes("Disallow: /shop"));
+  const sm = await fetch(`${BASE}/sitemap.xml`);
+  check("sitemap.xml is served", sm.ok && (await sm.text()).includes("<urlset"));
+  const nf = await fetch(`${BASE}/this-page-does-not-exist`);
+  check("Unknown address returns a real 404", nf.status === 404, `got ${nf.status}`);
+  const adminShell = await (await fetch(`${BASE}/admin`)).text();
+  check("Dashboard shell is noindex", adminShell.includes('name="robots" content="noindex'));
 }
 
 // --- Public data doesn't leak private fields ------------------------------------------------

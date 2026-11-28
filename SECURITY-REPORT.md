@@ -1,4 +1,24 @@
-# Security report — Bling Fest (Render + Express version)
+# Security report — Bling Fest
+
+## Update 28 Nov 2026 — stall fees, payments, vendor accounts and shops
+
+Tested on a real PostgreSQL with the real server and a real browser (phone + laptop): apply → approve → MoMo details → pay → setup link → shop → products → live → public shop. **48/48 automated security checks pass**, plus manual attack tests below.
+
+| Area | What protects it | Tested |
+|---|---|---|
+| Fees | The server computes the fee from the days chosen and the event's fees; the browser's number is never used. | ✅ |
+| Payments (SOP: verify on the server) | Only for approved applications; amount must equal the fee; MoMo transaction ID required and unique across all applications; who/when recorded; owner-only undo; every action audit-logged. No automatic gateway yet, so no webhooks to verify — when one is added, its signatures must be verified (SOP). | ✅ wrong amount refused, before-approval refused |
+| Vendor accounts | Created only after payment is confirmed. One-time setup link: 256-bit random token, only its SHA-256 hash stored, single use (race-safe), expires in 72 h, older links die when a new one is made. The token sits after `#`, so it is never sent to a server or written to logs, and the page removes it from the address bar. | ✅ reuse refused, made-up token refused |
+| Vendor sessions | Separate httpOnly SameSite=Strict cookie (`__Host-bf_vendor`) with an account-kind claim; vendor tokens are refused by the team dashboard and vice versa; password change signs out other devices; same lockout (5 tries / 15 min) as the team. | ✅ vendor token in admin cookie refused |
+| Shop isolation | Every shop/product query includes the signed-in vendor's id. | ✅ vendor B can't edit/delete vendor A's product (404) |
+| Shop images | JPG/PNG/WebP only, real type checked from bytes, 5 MB, 4 per product; public Cloudinary images served resized/compressed. | ✅ fake image refused |
+| Public data | Products appear only when the vendor published them, the team hasn't hidden them and the shop is live. No contact emails or internal fields in public responses. | ✅ |
+| Status lookup | Needs reference **and** email; one generic "not found"; rate-limited (20 / 15 min); MoMo details only for approved, unpaid applicants. | ✅ |
+| SEO SOP | Prerendered public pages, canonical, OG/Twitter 1200×630, JSON-LD, sitemap with live shops, robots.txt blocking admin/shop/sign-in, noindex app shell, real 404s, trailing-slash redirect. | ✅ |
+
+---
+
+# Earlier report — Render + Express version
 
 Standing SOP applied. 18 Nov 2026. Tested on a real PostgreSQL with the real server and a real browser:
 **full applicant → reviewer → admin → public flow passes, and 30/30 automated attack tests pass** (27 passed + 1 blocked by Render's firewall on the live site, 18 Nov) (`server/scripts/security-test.ts`), plus manual checks for lockout, session revocation and the audit log.

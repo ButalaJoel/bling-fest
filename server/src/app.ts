@@ -3,6 +3,7 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import path from "node:path";
 import { existsSync } from "node:fs";
+import { loadSite, shopPage, sitemap } from "./lib/pages.js";
 import { fileURLToPath } from "node:url";
 import { query } from "./lib/db.js";
 import { csrfGuard } from "./middleware/auth.js";
@@ -77,14 +78,41 @@ app.use("/api", (_req, res) => { res.status(404).json({ success: false, message:
 // Development only: shop images saved on disk when Cloudinary isn't configured.
 if (storageMode === "local") app.use("/media-uploads", express.static(localPublicDir, { index: false, dotfiles: "deny", maxAge: "1h" }));
 
-// Website (built frontend) -----------------------------------------------------------------
+// Website (prerendered pages + app shell) ----------------------------------------------------
 const here = path.dirname(fileURLToPath(import.meta.url));
-const dist = path.resolve(here, "../../dist");
+const root = path.resolve(here, "../..");
+const site = await loadSite(root);
+const dist = site.dist;
+const APP_ONLY = /^\/(sign-in|shop(\/.*)?|admin(\/.*)?)$/;
+
 if (existsSync(dist)) {
+  app.get("/sitemap.xml", async (_req, res) => {
+    const xml = await sitemap(site);
+    if (!xml) return void res.status(404).end();
+    res.type("application/xml").set("Cache-Control", "public, max-age=3600").send(xml);
+  });
   app.use("/assets", express.static(path.join(dist, "assets"), { immutable: true, maxAge: "1y", index: false }));
-  app.use(express.static(dist, { index: false, maxAge: "1h", dotfiles: "deny" }));
-  // Single-page app: every other GET returns index.html and React Router takes over.
-  app.get(/^(?!\/api\/).*/, (_req, res) => { res.set("Cache-Control", "no-cache").sendFile(path.join(dist, "index.html")); });
+  app.use(express.static(dist, { index: false, maxAge: "1h", dotfiles: "deny", redirect: false }));
+
+  app.get(/^(?!\/api\/).*/, async (req, res) => {
+    let p = req.path;
+    try { p = decodeURIComponent(p); } catch { /* keep */ }
+    // One address per page: /events/ -> /events (keeps search engines from seeing duplicates).
+    if (p.length > 1 && p.endsWith("/")) return void res.redirect(301, p.replace(/\/+$/, "") + (req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : ""));
+    const send = (file: string, status = 200) => res.status(status).set("Cache-Control", "no-cache").sendFile(path.join(dist, file));
+
+    if (p === "/" || p === "/index.html") return send("index.html");
+    if (/^\/[a-z0-9-]+(\/[a-z0-9-]+)*$/.test(p) && existsSync(path.join(dist, p.slice(1), "index.html"))) return send(path.join(p.slice(1), "index.html"));
+    if (APP_ONLY.test(p)) return send(existsSync(path.join(dist, "200.html")) ? "200.html" : "index.html");
+
+    const shop = p.match(/^\/marketplace\/([a-z0-9-]+)$/);
+    if (shop) {
+      const html = await shopPage(site, shop[1]);
+      if (html) return void res.status(200).set("Cache-Control", "no-cache").type("html").send(html);
+    }
+    // Unknown address: a real 404 status (so it's never indexed) with the site's own 404 page.
+    return send(existsSync(path.join(dist, "404.html")) ? "404.html" : "index.html", 404);
+  });
 }
 
 // Errors (ported from vana-power-mart): clear JSON messages, no stack traces to the browser.

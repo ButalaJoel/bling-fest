@@ -34,11 +34,11 @@ const ShopProfile = lazy(() => import('./pages/shop/ShopProfile'))
 const ShopProducts = lazy(() => import('./pages/shop/ShopProducts'))
 const ShopAccount = lazy(() => import('./pages/shop/ShopAccount'))
 
-export default function App() {
+/** The whole site minus the router: used by the browser (BrowserRouter) and the prerender (StaticRouter). */
+export function AppRoutes() {
   return (
     <AuthProvider>
       <VendorAuthProvider>
-      <BrowserRouter>
         <Suspense fallback={<div className="p-10 text-center">Loading…</div>}>
           <Routes>
             <Route element={<SiteLayout />}>
@@ -74,8 +74,11 @@ export default function App() {
             </Route>
           </Routes>
         </Suspense>
-      </BrowserRouter>
       </VendorAuthProvider>
     </AuthProvider>
   )
+}
+
+export default function App() {
+  return <BrowserRouter><AppRoutes /></BrowserRouter>
 }

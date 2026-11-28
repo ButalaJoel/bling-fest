@@ -19,6 +19,8 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  const { refresh: refreshAdmin } = useAuth()
+  useEffect(() => { if (admin === undefined) refreshAdmin() }, [admin, refreshAdmin])
   useEffect(() => { if (admin) nav('/admin', { replace: true }); else if (vendor) nav('/shop', { replace: true }) }, [admin, vendor, nav])
 
   async function onSubmit(e: FormEvent) {

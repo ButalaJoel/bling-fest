@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet } from 'react-router-dom'
 import { CalendarDays, FileText, KeyRound, LayoutDashboard, Loader2, LogOut, Menu, Megaphone, Package, Smartphone, Store, X } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
@@ -17,8 +17,9 @@ const items = [
 
 // Gate flow adapted from nova-works AdminApp. The server enforces the same rules on every request.
 export default function AdminLayout() {
-  const { admin, signOut } = useAuth()
+  const { admin, signOut, refresh } = useAuth()
   const [open, setOpen] = useState(false)
+  useEffect(() => { if (admin === undefined) refresh() }, [admin, refresh])
 
   if (admin === undefined) return <div className="flex min-h-dvh items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-purple" /></div>
   if (!admin) return <Navigate to="/sign-in" replace />

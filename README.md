@@ -44,6 +44,23 @@ Without Cloudinary settings, application photos are saved in `server/.uploads` (
    ```
 5. Open the site → **Sign In**. Add your domain under the service's **Settings → Custom Domains**.
 
+## How vendors get a shop
+
+1. Vendor applies at `/become-a-vendor` and picks their days (UGX 30k per day / 60k both days — set per event in *Admin → Events*).
+2. Team approves in *Admin → Applications*. The vendor's status page (`/application-status`, reference + email) now shows the Mobile Money details from *Admin → Payments*; the application page also has a **Send payment details** WhatsApp button.
+3. Vendor pays by MoMo. Team records it with the **MoMo transaction ID** (the server checks the amount matches the fee and that the ID isn't used twice).
+4. Team clicks **Create shop login link** and sends it on WhatsApp. The link works once and expires in 3 days.
+5. Vendor sets a password, adds their logo, details and products (up to 60, 4 photos each, price or "price on request").
+6. Team switches the shop **Live** in *Admin → Vendors*. It appears in the marketplace with a WhatsApp button on every product — and stays up after the event.
+
+Vendors and the team use the same **Sign In** page. Forgotten vendor password: make a new link from their application page.
+
+## SEO
+
+Public pages are prerendered at build time (`scripts/prerender.mjs`, same approach as Peacock): real text in the page source, per-page title/description/canonical, Open Graph + Twitter tags with `public/og-image.jpg` (1200×630), JSON-LD (Organization + Event; Store + Product for shops, with prices only where shown), `sitemap.xml` (live shops added automatically) and `robots.txt` (search and AI search bots allowed; admin, shop and sign-in blocked). Sign-in, shop and dashboard are a `noindex` shell. Unknown addresses return a real 404.
+
+When the custom domain is live: set `VITE_SITE_URL` and `SITE_URL` in Render to `https://your-domain`, redeploy, then submit `https://your-domain/sitemap.xml` in Google Search Console.
+
 ## Bot protection (CAPTCHA) — optional, recommended before promoting the vendor link
 
 1. dash.cloudflare.com (free account) → **Turnstile** → **Add widget**. Hostnames: `bling-fest.onrender.com` (+ your own domain later). Mode: **Managed**.
@@ -68,7 +85,7 @@ Roles: **owner** and **admin** decide applications and manage vendors, events an
 
 ```
 cd server
-BASE_URL=https://your-site OWNER_EMAIL=... OWNER_PASSWORD=... REVIEWER_EMAIL=... REVIEWER_PASSWORD=... npm run test:security
+BASE_URL=https://your-site OWNER_EMAIL=... OWNER_PASSWORD=... REVIEWER_EMAIL=... REVIEWER_PASSWORD=... VENDOR_EMAIL=... VENDOR_PASSWORD=... npm run test:security
 ```
 (PowerShell: set each with `$env:BASE_URL="..."` first.) It creates a few applications named "SECURITY TEST — delete me".
 
