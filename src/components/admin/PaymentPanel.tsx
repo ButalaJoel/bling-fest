@@ -25,11 +25,14 @@ export default function PaymentPanel({ app, manager, onChange }: { app: Applicat
   const wa = toWaNumber(app.phone)
   const site = typeof window === 'undefined' ? '' : window.location.origin
 
-  const payNumbers = [settings?.momo_mtn_number && `MTN ${settings.momo_mtn_number}`, settings?.momo_airtel_number && `Airtel ${settings.momo_airtel_number}`].filter(Boolean).join(' or ')
+  const payNumbers = [
+    settings?.momo_mtn_number && `MTN ${settings.momo_mtn_number}${settings.momo_mtn_name ? ` (${settings.momo_mtn_name})` : ''}`,
+    settings?.momo_airtel_number && `Airtel ${settings.momo_airtel_number}${settings.momo_airtel_name ? ` (${settings.momo_airtel_name})` : ''}`,
+  ].filter(Boolean).join(' or ')
   const payMessage = `Hi ${first}, great news: your Bling Fest application for ${app.brand_name} (#${app.reference}) is approved! 🎉\n\n` +
     `Stall: ${dayLabel(app.days)} — ${ugx(app.fee_ugx)}\n` +
-    (payNumbers ? `Pay by Mobile Money to ${payNumbers}${settings?.momo_account_name ? ` (${settings.momo_account_name})` : ''}.\n` : '') +
-    `Use ${app.reference} as the reason.\n\nPayment details and your status: ${site}/application-status\n\n19–20 December at BushPig Hostel and Bar. See you there!`
+    (payNumbers ? `Pay by Mobile Money to ${payNumbers}.\n` : '') +
+    `Use ${app.reference} as the reason.\n\nPayment details and your status: ${site}/application-status\n\n19–20 December at BushPig Hostel and Bar, doors open 10am. See you there!`
 
   async function onPay(e: FormEvent) {
     e.preventDefault()

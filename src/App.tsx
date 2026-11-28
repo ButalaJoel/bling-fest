@@ -26,6 +26,8 @@ const AdminEvents = lazy(() => import('./pages/admin/Events'))
 const Announcements = lazy(() => import('./pages/admin/Announcements'))
 const Account = lazy(() => import('./pages/admin/Account'))
 const Payments = lazy(() => import('./pages/admin/Payments'))
+const Team = lazy(() => import('./pages/admin/Team'))
+const TeamSetup = lazy(() => import('./pages/TeamSetup'))
 const AdminProducts = lazy(() => import('./pages/admin/Products'))
 // Vendor shop area: its own chunk too.
 const ShopLayout = lazy(() => import('./pages/shop/ShopLayout'))
@@ -54,6 +56,7 @@ export function AppRoutes() {
               <Route path="sign-in" element={<SignIn />} />
               <Route path="application-status" element={<ApplicationStatus />} />
               <Route path="shop/setup" element={<ShopSetup />} />
+              <Route path="team/setup" element={<TeamSetup />} />
               <Route path="shop" element={<ShopLayout />}>
                 <Route index element={<ShopProfile />} />
                 <Route path="products" element={<ShopProducts />} />
@@ -70,6 +73,7 @@ export function AppRoutes() {
               <Route path="announcements" element={<Announcements />} />
               <Route path="account" element={<Account />} />
               <Route path="payments" element={<Payments />} />
+              <Route path="team" element={<Team />} />
               <Route path="products" element={<AdminProducts />} />
             </Route>
           </Routes>

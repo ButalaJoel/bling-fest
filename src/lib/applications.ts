@@ -101,7 +101,7 @@ export async function fetchFees(): Promise<Fees> {
 export type ApplicationStatus = {
   reference: string; brand_name: string; status: string; days: string | null; fee_ugx: number | null
   payment_status: 'unpaid' | 'paid'; paid_at: string | null
-  payTo: { mtn: string | null; airtel: string | null; name: string | null; note: string | null } | null
+  payTo: { mtn: string | null; mtnName: string | null; airtel: string | null; airtelName: string | null; note: string | null } | null
 }
 export const checkStatus = (reference: string, email: string) =>
   api<ApplicationStatus>('/applications/status', { method: 'POST', body: { reference, email } })

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet } from 'react-router-dom'
-import { CalendarDays, FileText, KeyRound, LayoutDashboard, Loader2, LogOut, Menu, Megaphone, Package, Smartphone, Store, X } from 'lucide-react'
+import { CalendarDays, FileText, KeyRound, LayoutDashboard, Loader2, LogOut, Menu, Megaphone, Package, Smartphone, Store, Users, X } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import Wordmark from '../layout/Wordmark'
 
@@ -12,6 +12,7 @@ const items = [
   { to: '/admin/payments', label: 'Payments', icon: Smartphone },
   { to: '/admin/events', label: 'Events', icon: CalendarDays },
   { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
+  { to: '/admin/team', label: 'Team', icon: Users, ownerOnly: true },
   { to: '/admin/account', label: 'Account', icon: KeyRound },
 ]
 
@@ -33,7 +34,7 @@ export default function AdminLayout() {
         </div>
         <p className="wide px-5 text-[10px] text-orange">Admin dashboard</p>
         <nav className="mt-4 space-y-1 px-3" aria-label="Admin">
-          {items.map((i) => (
+          {items.filter((i) => !('ownerOnly' in i) || admin.role === 'owner').map((i) => (
             <NavLink key={i.to} to={i.to} end={i.end} onClick={() => setOpen(false)}
               className={({ isActive }) => `flex items-center gap-3 rounded px-3 py-2.5 text-sm font-bold ${isActive ? 'bg-purple text-cream' : 'text-cream/80 hover:bg-cream/10'}`}>
               <i.icon className="h-4 w-4" />{i.label}

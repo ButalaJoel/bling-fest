@@ -74,14 +74,13 @@ export default function ApplicationStatus() {
                   {s.payTo && (s.payTo.mtn || s.payTo.airtel) ? (
                     <dl className="mt-3 space-y-2 text-sm">
                       <Row k="Amount" v={ugx(s.fee_ugx)} />
-                      {s.payTo.mtn && <Row k="MTN MoMo" v={s.payTo.mtn} onCopy={() => copy(s.payTo!.mtn!.replace(/\s/g, ''), 'mtn')} copied={copied === 'mtn'} />}
-                      {s.payTo.airtel && <Row k="Airtel Money" v={s.payTo.airtel} onCopy={() => copy(s.payTo!.airtel!.replace(/\s/g, ''), 'airtel')} copied={copied === 'airtel'} />}
-                      {s.payTo.name && <Row k="Registered name" v={s.payTo.name} />}
+                      {s.payTo.mtn && <Row k={`MTN MoMo${s.payTo.mtnName ? ` — ${s.payTo.mtnName}` : ''}`} v={s.payTo.mtn} onCopy={() => copy(s.payTo!.mtn!.replace(/\s/g, ''), 'mtn')} copied={copied === 'mtn'} />}
+                      {s.payTo.airtel && <Row k={`Airtel Money${s.payTo.airtelName ? ` — ${s.payTo.airtelName}` : ''}`} v={s.payTo.airtel} onCopy={() => copy(s.payTo!.airtel!.replace(/\s/g, ''), 'airtel')} copied={copied === 'airtel'} />}
                       <Row k="Reason / reference" v={s.reference} onCopy={() => copy(s.reference, 'ref')} copied={copied === 'ref'} />
                     </dl>
                   ) : <p className="mt-2 text-sm">The team will send you the payment details on WhatsApp.</p>}
                   {s.payTo?.note && <p className="mt-3 text-sm">{s.payTo.note}</p>}
-                  <p className="mt-3 text-xs text-ink-soft">Check that the name shown on your phone matches before you confirm. We confirm payments by hand, usually the same day.</p>
+                  <p className="mt-3 text-xs text-ink-soft">Pay to either number. Check that the name shown on your phone matches before you confirm. We confirm payments by hand, usually the same day.</p>
                 </div>
               )}
             </section>

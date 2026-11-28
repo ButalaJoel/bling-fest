@@ -83,7 +83,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../..");
 const site = await loadSite(root);
 const dist = site.dist;
-const APP_ONLY = /^\/(sign-in|shop(\/.*)?|admin(\/.*)?)$/;
+const APP_ONLY = /^\/(sign-in|shop(\/.*)?|admin(\/.*)?|team(\/.*)?)$/;
 
 if (existsSync(dist)) {
   app.get("/sitemap.xml", async (_req, res) => {

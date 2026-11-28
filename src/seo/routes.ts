@@ -12,7 +12,7 @@ const clip = (s: string, n = 158) => { s = String(s || '').replace(/\s+/g, ' ').
 
 export type RouteMeta = { path: string; title: string; description: string; noindex: boolean; image: string; jsonld: object[] }
 
-const WHEN = `${FACTS.dates.label} at ${FACTS.venue}, Kampala`
+const WHEN = `${FACTS.dates.label} from ${FACTS.opensAt} at ${FACTS.venue}, Kampala`
 
 // Public pages: path -> [title, description]
 const PAGES: Record<string, [string, string]> = {
@@ -28,7 +28,7 @@ const PAGES: Record<string, [string, string]> = {
 }
 
 // Rendered by the browser only, never indexed: sign-in, vendor shop area, team dashboard.
-const APP_ONLY = [/^\/sign-in$/, /^\/shop(\/.*)?$/, /^\/admin(\/.*)?$/]
+const APP_ONLY = [/^\/sign-in$/, /^\/shop(\/.*)?$/, /^\/admin(\/.*)?$/, /^\/team(\/.*)?$/]
 export const isAppOnly = (p: string) => APP_ONLY.some((r) => r.test(p))
 
 export const publicPaths = () => Object.keys(PAGES)
@@ -41,7 +41,7 @@ export function eventSchema() {
   return {
     '@context': 'https://schema.org', '@type': 'Event',
     name: 'Bling Fest: Canvas Alive', description: 'Art exhibition, fashion runway and creative market for independent businesses in Kampala.',
-    startDate: FACTS.dates.start, endDate: FACTS.dates.end,
+    startDate: FACTS.startsAt, endDate: FACTS.dates.end,
     eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
     location: { '@type': 'Place', name: FACTS.venue, address: { '@type': 'PostalAddress', addressLocality: 'Kampala', addressCountry: 'UG' } },
     image: [SHARE_IMAGE], organizer: { '@type': 'Organization', name: SITE_NAME, url: SITE + '/' }, url: SITE + '/events',

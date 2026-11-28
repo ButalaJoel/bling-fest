@@ -89,6 +89,12 @@ for (const [method, path] of [["GET", "/api/vendor/shop"], ["GET", "/api/vendor/
   check(`Anonymous blocked from ${method} ${path.replace(/0{8}-[0-9-]+/, ":id")}`, r.status === 401, `got ${r.status}`);
 }
 {
+  const t = await fetch(`${BASE}/api/admin/team`);
+  check("Anonymous blocked from the Team page", t.status === 401, `got ${t.status}`);
+  const ts = await fetch(`${BASE}/api/auth/team-setup`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ token: "B".repeat(43), password: "Strong-Pass-2026!" }) });
+  check("Made-up team invite link is refused", ts.status === 400, `got ${ts.status}`);
+}
+{
   const r = await fetch(`${BASE}/api/vendor/setup`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ token: "A".repeat(43), password: "Strong-Pass-2026!" }) });
   check("Made-up shop setup link is refused", r.status === 400, `got ${r.status}`);
   const s = await fetch(`${BASE}/api/applications/status`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify({ reference: "ABCDEF12", email: "nobody@example.com" }) });
@@ -192,6 +198,8 @@ if (reviewer) {
     const r = await fetch(`${BASE}/api/admin/applications/${first.id}/status`, { method: "PATCH", headers: { ...H, Cookie: reviewer, "Content-Type": "application/json" }, body: '{"status":"approved"}' });
     check("Reviewer can't approve/reject", r.status === 403, `got ${r.status}`);
   }
+  const tm = await fetch(`${BASE}/api/admin/team`, { method: "POST", headers: { ...H, Cookie: reviewer, "Content-Type": "application/json" }, body: '{"name":"Sneaky","email":"sneaky@example.com","role":"admin"}' });
+  check("Reviewer can't add team members", tm.status === 403, `got ${tm.status}`);
   const ev = await fetch(`${BASE}/api/admin/announcements`, { method: "POST", headers: { ...H, Cookie: reviewer, "Content-Type": "application/json" }, body: '{"title":"x hacked","body":"x"}' });
   check("Reviewer can't publish announcements", ev.status === 403, `got ${ev.status}`);
 } else {

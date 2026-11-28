@@ -13,5 +13,5 @@ export const DAYS = ["day1", "day2", "both"] as const;
 export type Days = (typeof DAYS)[number];
 export const PRODUCT = { maxPerVendor: 60, maxPhotos: 4 };
 // Settings the team can edit in the dashboard. Keys are fixed here so nothing else can be written.
-export const SETTING_KEYS = ["momo_mtn_number", "momo_airtel_number", "momo_account_name", "payment_note"] as const;
+export const SETTING_KEYS = ["momo_mtn_number", "momo_mtn_name", "momo_airtel_number", "momo_airtel_name", "momo_account_name", "payment_note"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];

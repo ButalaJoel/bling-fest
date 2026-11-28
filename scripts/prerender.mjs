@@ -40,7 +40,7 @@ fs.writeFileSync(path.join(DIST, 'sitemap.xml'),
   '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
   paths.map((p) => '  <url><loc>' + ssr.SITE + p + '</loc><lastmod>' + today + '</lastmod></url>').join('\n') + '\n</urlset>\n')
 const bots = ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'Claude-SearchBot', 'Claude-User', 'Applebot', 'DuckDuckBot']
-const disallow = ['/admin', '/shop', '/sign-in', '/api/']
+const disallow = ['/admin', '/shop', '/team', '/sign-in', '/api/']
 const rules = (agent) => 'User-agent: ' + agent + '\nAllow: /\n' + disallow.map((d) => 'Disallow: ' + d).join('\n') + '\n'
 fs.writeFileSync(path.join(DIST, 'robots.txt'), bots.map(rules).join('\n') + '\n' + rules('*') + '\nSitemap: ' + ssr.SITE + '/sitemap.xml\n')
 console.log('Prerendered ' + paths.length + ' pages, 200.html, 404.html, sitemap.xml and robots.txt for ' + ssr.SITE)

@@ -33,7 +33,7 @@ export default function Events() {
             <p className="wide text-xs text-purple">Next edition</p>
             <h2 className="display mt-2 text-6xl">{main.title}</h2>
             <ul className="mt-5 space-y-2 text-lg">
-              <li className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-purple" />{formatRange(main.starts_on, main.ends_on)}</li>
+              <li className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-purple" />{formatRange(main.starts_on, main.ends_on)}{main.slug === 'bling-fest-2026' ? ` • doors open ${SITE.opensAt}` : ''}</li>
               <li className="flex items-center gap-2"><MapPin className="h-5 w-5 text-orange" />{main.venue ? `${main.venue}, ` : ''}{main.city}</li>
             </ul>
             {main.summary && <p className="mt-5 text-ink-soft">{main.summary}</p>}

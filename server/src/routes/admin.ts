@@ -6,7 +6,8 @@ import { getSettings, setSetting } from "../lib/settings.js";
 import { hashToken, newToken, SETUP_LINK_HOURS } from "../lib/tokens.js";
 import { env } from "../lib/env.js";
 import { readLocalPhoto, signedPhotoUrl } from "../lib/storage.js";
-import { createSlug, isUuid, readBool, readDate, readOneOf, readText, ValidationError } from "../lib/validation.js";
+import { createSlug, isUuid, readBool, readDate, readEmail, readOneOf, readText, ValidationError } from "../lib/validation.js";
+import bcrypt from "bcryptjs";
 import { requireAuth, requireRole, type AuthedRequest } from "../middleware/auth.js";
 import { limitAdminWrites } from "../middleware/rateLimits.js";
 
@@ -381,6 +382,76 @@ router.patch("/products/:id", limitAdminWrites, canManage, async (req: AuthedReq
   const { rowCount } = await query("update products set hidden_by_admin = $2 where id = $1", [req.params.id, hidden]);
   if (!rowCount) return notFound(res);
   await audit(req.admin!.email, hidden ? "product.hidden" : "product.unhidden", "product", req.params.id as string, undefined, req.ip);
+  res.json({ success: true });
+});
+
+// Team (owner only): invite, new link, change role, disable ------------------------------------
+const ownerOnly = requireRole("owner");
+
+router.get("/team", ownerOnly, async (_req, res) => {
+  const { rows } = await query(
+    `select a.id, a.name, a.email, a.role, a.is_active, a.password_set, a.last_login_at, a.created_at,
+            (select max(t.expires_at) from admin_tokens t where t.admin_id = a.id and t.used_at is null and t.expires_at > now()) as link_expires_at
+       from admins a order by a.created_at`);
+  res.json({ success: true, data: rows });
+});
+
+async function teamLink(adminId: string, purpose: "setup" | "reset", by: string, req: AuthedRequest) {
+  const token = newToken();
+  await tx(async (c) => {
+    await c.query("update admin_tokens set used_at = now() where admin_id = $1 and used_at is null", [adminId]);
+    await c.query(
+      `insert into admin_tokens (admin_id, token_hash, purpose, expires_at, created_by)
+       values ($1, $2, $3, now() + ($4 || ' hours')::interval, $5)`, [adminId, hashToken(token), purpose, String(SETUP_LINK_HOURS), by]);
+  });
+  const site = env("SITE_URL") ?? `${req.protocol}://${req.get("host")}`;
+  return `${site.replace(/\/$/, "")}/team/setup#${token}`;
+}
+
+router.post("/team", limitAdminWrites, ownerOnly, async (req: AuthedRequest, res) => {
+  let name, email, role;
+  try {
+    name = readText(req.body?.name, "name", "Name", { required: true, min: 2, max: 120 })!;
+    email = readEmail(req.body?.email);
+    role = readOneOf(req.body?.role, "role", "Role", ["admin", "reviewer"] as const);
+  } catch (e) { return bad(res, e); }
+  const { rows: clash } = await query("select 1 from vendor_accounts where email = $1 union select 1 from admins where email = $1", [email]);
+  if (clash.length) return void res.status(400).json({ success: false, field: "email", message: "That email already has an account." });
+  // Unusable random password until they open their link and choose one.
+  const placeholder = await bcrypt.hash(newToken(), 10);
+  const { rows } = await query<{ id: string }>(
+    "insert into admins (name, email, password_hash, role, password_set) values ($1, $2, $3, $4, false) returning id", [name, email, placeholder, role]);
+  const link = await teamLink(rows[0].id, "setup", req.admin!.email, req);
+  await audit(req.admin!.email, "team.invite", "admin", rows[0].id, { email, role }, req.ip);
+  res.status(201).json({ success: true, data: { link, name, email, role } });
+});
+
+router.post("/team/:id/link", limitAdminWrites, ownerOnly, async (req: AuthedRequest, res) => {
+  if (!isUuid(req.params.id)) return notFound(res);
+  const { rows } = await query<{ id: string; name: string; email: string; password_set: boolean; is_active: boolean }>(
+    "select id, name, email, password_set, is_active from admins where id = $1", [req.params.id]);
+  const a = rows[0];
+  if (!a) return notFound(res);
+  if (!a.is_active) return void res.status(400).json({ success: false, message: "Turn this account back on first." });
+  const link = await teamLink(a.id, a.password_set ? "reset" : "setup", req.admin!.email, req);
+  await audit(req.admin!.email, "team.link", "admin", a.id, undefined, req.ip);
+  res.json({ success: true, data: { link, name: a.name, email: a.email } });
+});
+
+router.patch("/team/:id", limitAdminWrites, ownerOnly, async (req: AuthedRequest, res) => {
+  if (!isUuid(req.params.id)) return notFound(res);
+  if (req.params.id === req.admin!.id) return void res.status(400).json({ success: false, message: "You can't change your own role or switch yourself off." });
+  const sets: string[] = [];
+  const params: unknown[] = [req.params.id];
+  try {
+    if (req.body?.role !== undefined) { params.push(readOneOf(req.body.role, "role", "Role", ["admin", "reviewer"] as const)); sets.push(`role = $${params.length}`); }
+    if (req.body?.is_active !== undefined) { params.push(readBool(req.body.is_active, "is_active")); sets.push(`is_active = $${params.length}`); }
+  } catch (e) { return bad(res, e); }
+  if (!sets.length) return void res.status(400).json({ success: false, message: "Nothing to update." });
+  // Role changes and switching off end their current sessions immediately. Owners can't be changed here.
+  const { rowCount } = await query(`update admins set ${sets.join(", ")}, token_version = token_version + 1 where id = $1 and role <> 'owner'`, params);
+  if (!rowCount) return void res.status(400).json({ success: false, message: "Owner accounts can't be changed here." });
+  await audit(req.admin!.email, "team.update", "admin", req.params.id as string, req.body, req.ip);
   res.json({ success: true });
 });
 

@@ -116,7 +116,7 @@ router.post("/status", limitStatusLookup, async (req, res) => {
   let payTo = null;
   if (a.status === "approved" && a.payment_status === "unpaid") {
     const s = await getSettings();
-    payTo = { mtn: s.momo_mtn_number || null, airtel: s.momo_airtel_number || null, name: s.momo_account_name || null, note: s.payment_note || null };
+    payTo = { mtn: s.momo_mtn_number || null, mtnName: s.momo_mtn_name || s.momo_account_name || null, airtel: s.momo_airtel_number || null, airtelName: s.momo_airtel_name || s.momo_account_name || null, note: s.payment_note || null };
   }
   res.json({ success: true, data: { ...a, payTo } });
 });

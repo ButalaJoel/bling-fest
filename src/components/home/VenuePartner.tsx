@@ -34,7 +34,7 @@ export default function VenuePartner({ compact = false }: { compact?: boolean })
         <div className="hard -rotate-2 border-2 border-ink bg-cream p-6 text-ink">
           <p className="display text-4xl">{p.name}</p>
           <p className="mt-2 flex items-center gap-2 text-sm font-semibold"><MapPin className="h-4 w-4 text-orange" /> Kampala, Uganda</p>
-          <p className="mt-4 text-sm text-ink-soft">Saturday 19 & Sunday 20 December 2026</p>
+          <p className="mt-4 text-sm text-ink-soft">Saturday 19 & Sunday 20 December 2026 • doors open {SITE.opensAt}</p>
           <p className="wide mt-4 text-[10px] text-purple">Venue partner of Bling Fest</p>
         </div>
       </Container>

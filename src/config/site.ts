@@ -16,8 +16,10 @@ export const SITE = {
     mapsUrl: '' as string,
   },
   dates: { label: '19–20 December 2026', start: '2026-12-19', end: '2026-12-20' },
-  // Countdown targets the start of 19 Dec in Kampala time (EAT, UTC+3). No start hour is confirmed.
-  countdownTarget: '2026-12-19T00:00:00+03:00',
+  // Doors open at 10am both days (Kampala time, EAT, UTC+3). No closing time confirmed yet.
+  opensAt: '10am',
+  startsAt: '2026-12-19T10:00:00+03:00',
+  countdownTarget: '2026-12-19T10:00:00+03:00',
   // Stall fees (the server is the authority and reads them from the event; these are display defaults).
   fees: { oneDay: 30000, bothDays: 60000 },
   instagram: '',
@@ -87,3 +89,11 @@ export type DayOption = (typeof DAY_OPTIONS)[number]['value']
 export const dayLabel = (v: string | null | undefined) => DAY_OPTIONS.find((d) => d.value === v)?.label ?? '—'
 
 export const ugx = (n: number | null | undefined) => (n === null || n === undefined ? '—' : `UGX ${n.toLocaleString('en-US')}`)
+
+// Shown in the sponsors strip at the bottom of every page. Add a url when you have one.
+export const SPONSORS: { name: string; note?: string; url?: string }[] = [
+  { name: 'NovaWorks', note: 'Digital & growth studio' },
+  { name: 'BushPig Hostel and Bar', note: 'Venue partner' },
+  { name: 'Peacock Paints', note: 'Acrylic Art Paint' },
+  { name: 'Gadgets City' },
+]

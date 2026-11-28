@@ -69,10 +69,18 @@ export const undoPayment = (id: string) => api(`/admin/applications/${encodeURIC
 export const createShopLink = (id: string) =>
   api<{ link: string; purpose: 'setup' | 'reset'; expires_at: string; phone: string; name: string; brand: string }>(`/admin/applications/${encodeURIComponent(id)}/shop-link`, { method: 'POST' })
 
-export type Settings = { momo_mtn_number: string; momo_airtel_number: string; momo_account_name: string; payment_note: string }
+export type Settings = { momo_mtn_number: string; momo_mtn_name: string; momo_airtel_number: string; momo_airtel_name: string; payment_note: string }
 export const getSettings = () => api<Settings>('/admin/settings')
 export const saveSettings = (s: Settings) => api('/admin/settings', { method: 'PUT', body: s })
 
 export type AdminProduct = { id: string; title: string; category: string; price_ugx: number | null; is_published: boolean; hidden_by_admin: boolean; created_at: string; vendor: string; vendor_slug: string; photo: string | null }
 export const listAllProducts = () => api<AdminProduct[]>('/admin/products')
 export const setProductHidden = (id: string, hidden: boolean) => api(`/admin/products/${encodeURIComponent(id)}`, { method: 'PATCH', body: { hidden_by_admin: hidden } })
+
+// Team (owner only) ----------------------------------------------------------------------------
+export type TeamMember = { id: string; name: string; email: string; role: 'owner' | 'admin' | 'reviewer'; is_active: boolean; password_set: boolean; last_login_at: string | null; link_expires_at: string | null }
+export const listTeam = () => api<TeamMember[]>('/admin/team')
+export const inviteTeam = (name: string, email: string, role: 'admin' | 'reviewer') =>
+  api<{ link: string; name: string; email: string; role: string }>('/admin/team', { method: 'POST', body: { name, email, role } })
+export const teamLink = (id: string) => api<{ link: string; name: string; email: string }>(`/admin/team/${encodeURIComponent(id)}/link`, { method: 'POST' })
+export const updateTeam = (id: string, patch: { role?: 'admin' | 'reviewer'; is_active?: boolean }) => api(`/admin/team/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch })

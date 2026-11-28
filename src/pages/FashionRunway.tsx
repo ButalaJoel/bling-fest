@@ -31,7 +31,7 @@ export default function FashionRunway() {
           <div className="hard border-2 border-ink bg-white p-6">
             <p className="display text-3xl">Runway info</p>
             <ul className="mt-4 space-y-2 text-[15px]">
-              <li className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-purple" />{SITE.dates.label}</li>
+              <li className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-purple" />{SITE.dates.label} • from {SITE.opensAt}</li>
               <li className="flex items-center gap-2"><MapPin className="h-5 w-5 text-orange" />{SITE.venue}, {SITE.city}</li>
             </ul>
             <p className="mt-4 text-sm text-ink-soft">Show times, look counts and participation details will be shared with selected designers.</p>

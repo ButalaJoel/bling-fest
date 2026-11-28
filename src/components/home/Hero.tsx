@@ -28,7 +28,7 @@ export default function Hero() {
             <Sticker tone="orange" tilt={2}>Art Exhibition • Runway • Market</Sticker>
           </div>
           <dl className="mt-6 flex flex-col gap-2 text-[15px] font-semibold sm:flex-row sm:gap-6">
-            <div className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-purple" /><dt className="sr-only">Date</dt><dd>{SITE.dates.label}</dd></div>
+            <div className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-purple" /><dt className="sr-only">Date</dt><dd>{SITE.dates.label} • from {SITE.opensAt}</dd></div>
             <div className="flex items-center gap-2"><MapPin className="h-5 w-5 text-orange" /><dt className="sr-only">Venue</dt><dd>{SITE.venue}, Kampala</dd></div>
           </dl>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
