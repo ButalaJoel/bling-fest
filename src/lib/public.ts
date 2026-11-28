@@ -51,3 +51,9 @@ export function formatRange(a: string, b: string) {
   if (s.getMonth() === e.getMonth()) return `${s.getDate()}–${e.getDate()} ${m(e)} ${e.getFullYear()}`
   return `${s.getDate()} ${m(s)} – ${e.getDate()} ${m(e)} ${e.getFullYear()}`
 }
+
+export type ShowcaseProduct = { id: string; title: string; price_ugx: number | null; photo: string; vendor: string; vendor_slug: string; is_featured: boolean }
+export type Showcase = { art: ShowcaseProduct[]; runway: ShowcaseProduct[]; market: ShowcaseProduct[] }
+export async function fetchShowcase(): Promise<Showcase | null> {
+  return api<Showcase>('/showcase').catch(() => null)
+}

@@ -56,6 +56,39 @@ router.get("/products", async (req, res) => {
   res.json({ success: true, data: rows });
 });
 
+// Homepage / pillar-page sliders. Per section: up to 10 live shops (Featured first, then the
+// earliest to join), up to 2 published products each, only products that have a photo.
+router.get("/showcase", async (_req, res) => {
+  const { rows } = await query<{ grp: string; id: string; title: string; price_ugx: number | null; photo: string; vendor: string; vendor_slug: string; is_featured: boolean }>(
+    `with shops as (
+       select v.id, v.slug, v.name, v.is_featured, v.created_at,
+              case v.participation when 'art_exhibition' then 'art' when 'fashion_runway' then 'runway' else 'market' end as grp
+         from vendors v
+        where v.is_active
+          and exists (select 1 from products p join product_photos ph on ph.product_id = p.id
+                       where p.vendor_id = v.id and p.is_published and not p.hidden_by_admin)
+     ), ranked as (
+       select s.*, row_number() over (partition by s.grp order by s.is_featured desc, s.created_at, s.id) as shop_rank from shops s
+     )
+     select r.grp, p.id, p.title, p.price_ugx, p.photo, r.name as vendor, r.slug as vendor_slug, r.is_featured
+       from ranked r
+       cross join lateral (
+         select p.id, p.title, p.price_ugx, p.created_at,
+                (select ph.url from product_photos ph where ph.product_id = p.id order by ph.position limit 1) as photo
+           from products p
+          where p.vendor_id = r.id and p.is_published and not p.hidden_by_admin
+            and exists (select 1 from product_photos ph where ph.product_id = p.id)
+          order by p.sort_order, p.created_at desc
+          limit 2
+       ) p
+      where r.shop_rank <= 10
+      order by r.grp, r.shop_rank, p.created_at desc`);
+  const out: Record<"art" | "runway" | "market", Omit<(typeof rows)[number], "grp">[]> = { art: [], runway: [], market: [] };
+  for (const { grp, ...item } of rows) out[grp as keyof typeof out].push(item);
+  res.set("Cache-Control", "public, max-age=60");
+  res.json({ success: true, data: out });
+});
+
 // The current edition with its stall fees (shown on the vendor form and events page).
 router.get("/event/current", async (_req, res) => {
   res.json({ success: true, data: await currentEvent() });

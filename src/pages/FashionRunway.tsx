@@ -7,6 +7,9 @@ import Button from '../components/ui/Button'
 import { FEATURED_DESIGNERS } from '../data/showcase'
 import { SITE } from '../config/site'
 import { usePageTitle } from '../lib/usePageTitle'
+import Slider from '../components/ui/Slider'
+import ShowcaseSlide from '../components/ui/ShowcaseSlide'
+import { useShowcase } from '../lib/useShowcase'
 
 const who = [
   { icon: Shirt, t: 'Independent designers', d: 'Clothing, apparel and couture labels.' },
@@ -16,6 +19,7 @@ const who = [
 
 export default function FashionRunway() {
   usePageTitle('Fashion Runway')
+  const sc = useShowcase()
   return (
     <>
       <PageHero kicker="Pillar 02" title="Fashion Runway" tone="ink"
@@ -25,7 +29,9 @@ export default function FashionRunway() {
       <Container className="grid gap-12 py-14 sm:py-20 lg:grid-cols-[1.4fr_1fr]">
         <div>
           <SectionHeading kicker="Lookbook" title="Collections" />
-          {FEATURED_DESIGNERS.map((d) => <ShowcaseCard key={d.id} item={d} wide />)}
+          {sc?.runway.length
+            ? <Slider label="Featured fashion">{sc.runway.map((p) => <ShowcaseSlide key={p.id} p={p} />)}</Slider>
+            : FEATURED_DESIGNERS.map((d) => <ShowcaseCard key={d.id} item={d} wide />)}
         </div>
         <aside className="space-y-6">
           <div className="hard border-2 border-ink bg-white p-6">

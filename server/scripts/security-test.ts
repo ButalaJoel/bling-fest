@@ -136,6 +136,8 @@ if (vendor) {
 {
   const r = await fetch(`${BASE}/api/vendors`);
   const text = await r.text();
+  const sc = await (await fetch(`${BASE}/api/showcase`)).text();
+  check("Homepage sliders expose no private fields", !sc.includes("contact_email") && !sc.includes("whatsapp") && !sc.includes("payment"));
   check("Public vendor list hides contact emails", r.ok && !text.includes("contact_email"), `status ${r.status}`);
 }
 
