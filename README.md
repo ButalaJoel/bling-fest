@@ -67,7 +67,12 @@ When the custom domain is live: set `VITE_SITE_URL` and `SITE_URL` in Render to 
 2. Render → `bling-fest` → **Environment** → add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` → **Save**. It redeploys by itself.
 3. The vendor form now shows an "I'm human" check. Set both keys or neither (the server refuses to start with only one).
 
-## Team accounts
+## Team (you, Amazing, Divine, ...)
+
+Everyone (team and vendors) signs in at **/sign-in** and lands in their own area.
+The owner adds team members in **Admin -> Team**: name, email, role (Admin or Reviewer). It gives a one-time link (3 days) to send on WhatsApp; they choose their own password. From the same page: new link if someone forgets their password, change role, switch someone off (their session ends at once).
+
+## Team accounts from the Render Shell (backup)
 
 Managed from the Render Shell (never from the website):
 

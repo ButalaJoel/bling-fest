@@ -2,7 +2,7 @@
 
 ## Update 28 Nov 2026 — stall fees, payments, vendor accounts and shops
 
-Tested on a real PostgreSQL with the real server and a real browser (phone + laptop): apply → approve → MoMo details → pay → setup link → shop → products → live → public shop. **48/48 automated security checks pass**, plus manual attack tests below.
+Tested on a real PostgreSQL with the real server and a real browser (phone + laptop): apply → approve → MoMo details → pay → setup link → shop → products → live → public shop. **51/51 automated security checks pass**, plus manual attack tests below.
 
 | Area | What protects it | Tested |
 |---|---|---|
@@ -14,6 +14,7 @@ Tested on a real PostgreSQL with the real server and a real browser (phone + lap
 | Shop images | JPG/PNG/WebP only, real type checked from bytes, 5 MB, 4 per product; public Cloudinary images served resized/compressed. | ✅ fake image refused |
 | Public data | Products appear only when the vendor published them, the team hasn't hidden them and the shop is live. No contact emails or internal fields in public responses. | ✅ |
 | Status lookup | Needs reference **and** email; one generic "not found"; rate-limited (20 / 15 min); MoMo details only for approved, unpaid applicants. | ✅ |
+| Team invites | Owner-only Team page. Invited members get an unusable random password until they open their one-time link (hashed, 72 h, single use); can only be invited as admin or reviewer; the owner can't switch themself off; a role change or switch-off ends sessions immediately. | ✅ admin/reviewer can't invite, owner role refused, reuse refused |
 | SEO SOP | Prerendered public pages, canonical, OG/Twitter 1200×630, JSON-LD, sitemap with live shops, robots.txt blocking admin/shop/sign-in, noindex app shell, real 404s, trailing-slash redirect. | ✅ |
 
 ---
