@@ -1,4 +1,5 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import { useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 
 const base = 'w-full border-2 border-ink bg-white px-3.5 py-3 text-[16px] text-ink placeholder:text-ink-soft/60 focus:border-purple focus:outline-none focus:ring-2 focus:ring-purple/30 aria-[invalid=true]:border-bad'
 
@@ -19,10 +20,24 @@ export function Field({ label, name, error, hint, required, children }: Wrap) {
 
 type Common = { label: string; name: string; error?: string; hint?: ReactNode }
 
-export function TextInput({ label, name, error, hint, required, ...rest }: Common & InputHTMLAttributes<HTMLInputElement>) {
+export function TextInput({ label, name, error, hint, required, type, ...rest }: Common & InputHTMLAttributes<HTMLInputElement>) {
+  const [shown, setShown] = useState(false)
+  const isPassword = type === 'password'
+  const input = (
+    <input id={name} name={name} required={required} aria-invalid={!!error} aria-describedby={error ? `${name}-error` : hint ? `${name}-hint` : undefined}
+      type={isPassword && shown ? 'text' : type} className={isPassword ? `${base} pr-12` : base} {...rest} />
+  )
   return (
     <Field label={label} name={name} error={error} hint={hint} required={required}>
-      <input id={name} name={name} required={required} aria-invalid={!!error} aria-describedby={error ? `${name}-error` : hint ? `${name}-hint` : undefined} className={base} {...rest} />
+      {isPassword ? (
+        <div className="relative">
+          {input}
+          <button type="button" onClick={() => setShown((v) => !v)} aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown} aria-controls={name}
+            className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-purple">
+            {shown ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+          </button>
+        </div>
+      ) : input}
     </Field>
   )
 }
