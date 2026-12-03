@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, ExternalLink, Loader2, Mail, Phone, XCircle } from 'lucide-react'
-import { addNote, getApplication, setStatus, type Application } from '../../lib/admin'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, CheckCircle2, ExternalLink, Loader2, Mail, Phone, Trash2, XCircle } from 'lucide-react'
+import { addNote, deleteApplication, getApplication, setStatus, type Application } from '../../lib/admin'
 import { canManage, useAuth } from '../../lib/auth'
 import { STATUSES, participationLabel, type AppStatus } from '../../config/site'
 import { formatDateTime, safeUrl, toWaNumber, whatsappLink } from '../../lib/format'
@@ -21,6 +21,8 @@ export default function ApplicationDetail() {
   const [busy, setBusy] = useState<string | null>(null)
   const [msg, setMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null)
   const [zoom, setZoom] = useState<string | null>(null)
+  const [confirmRef, setConfirmRef] = useState('')
+  const navigate = useNavigate()
   usePageTitle(app ? `${app.brand_name} · Admin` : 'Application · Admin')
 
   const load = useCallback(async () => {
@@ -50,6 +52,18 @@ export default function ApplicationDetail() {
     setBusy('note')
     try { await addNote(id, note); setNote(''); await load() } catch (e) { setMsg({ tone: 'bad', text: (e as Error).message }) }
     setBusy(null)
+  }
+
+  async function onDelete(e: FormEvent) {
+    e.preventDefault()
+    if (!app || confirmRef.trim().toUpperCase() !== app.reference) return
+    setBusy('delete'); setMsg(null)
+    try {
+      await deleteApplication(app.id, confirmRef)
+      navigate('/admin/applications', { replace: true, state: { flash: `Deleted ${app.brand_name} (#${app.reference}).` } })
+    } catch (e) {
+      setMsg({ tone: 'bad', text: (e as Error).message }); setBusy(null)
+    }
   }
 
   if (app === undefined) return <p className="text-ink-soft">Loading…</p>
@@ -146,6 +160,25 @@ export default function ApplicationDetail() {
           </section>
         </div>
       </div>
+
+      {admin?.role === 'owner' && (
+        <section className="mt-6 border-2 border-bad bg-white p-5">
+          <h2 className="display text-2xl text-bad">Delete application</h2>
+          <p className="mt-1 text-sm text-ink-soft">
+            For test entries and spam. This permanently removes the application, its photos and notes
+            {app.shop ? ', and the vendor shop made from it (account, products and images)' : ''}. It can't be undone.
+            {app.payment_status === 'paid' && <strong className="block text-bad">This vendor has paid. Only delete it if the payment was a test.</strong>}
+          </p>
+          <form onSubmit={onDelete} className="mt-3 flex flex-wrap items-end gap-2">
+            <label className="text-xs font-bold">Type <span className="font-mono">{app.reference}</span> to confirm
+              <input value={confirmRef} onChange={(e) => setConfirmRef(e.target.value)} autoComplete="off" spellCheck={false} className="mt-1 block w-48 border-2 border-ink px-3 py-2 font-mono text-sm uppercase" />
+            </label>
+            <Button type="submit" variant="ink" size="sm" className="!bg-bad" disabled={!!busy || confirmRef.trim().toUpperCase() !== app.reference}>
+              {busy === 'delete' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}Delete permanently
+            </Button>
+          </form>
+        </section>
+      )}
 
       {zoom && (
         <div role="dialog" aria-modal="true" aria-label="Photo" className="fixed inset-0 z-50 flex items-center justify-center bg-ink/90 p-4" onClick={() => setZoom(null)}>

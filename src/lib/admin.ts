@@ -30,6 +30,9 @@ export const getApplication = (id: string) => api<Application>(`/admin/applicati
 export const setStatus = (id: string, status: AppStatus) =>
   api<{ status: AppStatus; vendorCreated: boolean }>(`/admin/applications/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status } })
 
+export const deleteApplication = (id: string, confirm: string) =>
+  api(`/admin/applications/${encodeURIComponent(id)}`, { method: 'DELETE', body: { confirm } })
+
 export const addNote = (id: string, body: string) =>
   api(`/admin/applications/${encodeURIComponent(id)}/notes`, { method: 'POST', body: { body: body.trim().slice(0, 2000) } })
 

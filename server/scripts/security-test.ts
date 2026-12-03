@@ -84,8 +84,8 @@ for (const [name, tok] of [["wrong secret", forged], ['alg "none"', noneAlg]] as
 }
 
 // --- Vendor shops, payments, setup links (added with vendor accounts) ------------------------
-for (const [method, path] of [["GET", "/api/vendor/shop"], ["GET", "/api/vendor/products"], ["POST", "/api/vendor/products"], ["GET", "/api/admin/settings"], ["POST", "/api/admin/applications/00000000-0000-0000-0000-000000000000/payment"], ["POST", "/api/admin/applications/00000000-0000-0000-0000-000000000000/shop-link"]] as const) {
-  const r = await fetch(BASE + path, { method, headers: { ...H, "Content-Type": "application/json" }, body: method === "POST" ? "{}" : undefined });
+for (const [method, path] of [["GET", "/api/vendor/shop"], ["GET", "/api/vendor/products"], ["POST", "/api/vendor/products"], ["GET", "/api/admin/settings"], ["POST", "/api/admin/applications/00000000-0000-0000-0000-000000000000/payment"], ["POST", "/api/admin/applications/00000000-0000-0000-0000-000000000000/shop-link"], ["DELETE", "/api/admin/applications/00000000-0000-0000-0000-000000000000"]] as const) {
+  const r = await fetch(BASE + path, { method, headers: { ...H, "Content-Type": "application/json" }, body: method === "GET" ? undefined : "{}" });
   check(`Anonymous blocked from ${method} ${path.replace(/0{8}-[0-9-]+/, ":id")}`, r.status === 401, `got ${r.status}`);
 }
 {
@@ -166,8 +166,19 @@ if (owner) {
   const r = await submit(f);
   const ref = r.ok ? ((await r.json()) as { reference: string }).reference : null;
   const list = await fetch(`${BASE}/api/admin/applications?q=${ref}`, { headers: { Cookie: owner } });
-  const rows = ((await list.json()) as { data: { rows: { status: string }[] } }).data.rows;
+  const rows = ((await list.json()) as { data: { rows: { id: string; status: string }[] } }).data.rows;
   check("Applicant can't self-approve (status forced to pending)", rows[0]?.status === "pending", `got ${rows[0]?.status}`);
+
+  // Delete needs the exact reference typed back; then the test removes its own entry.
+  if (rows[0] && ref) {
+    const del = (confirm: string, cookie: string = owner!) => fetch(`${BASE}/api/admin/applications/${rows[0].id}`, { method: "DELETE", headers: { ...H, Cookie: cookie, "Content-Type": "application/json" }, body: JSON.stringify({ confirm }) });
+    if (reviewer) { const rv = await del(ref, reviewer); check("Reviewer can't delete applications", rv.status === 403, `got ${rv.status}`); }
+    const wrong = await del("WRONGREF");
+    check("Delete refused without the right confirmation", wrong.status === 400, `got ${wrong.status}`);
+    const ok = await del(ref);
+    const gone = await fetch(`${BASE}/api/admin/applications/${rows[0].id}`, { headers: { Cookie: owner } });
+    check("Owner delete removes the application (test cleans up after itself)", ok.ok && gone.status === 404, `delete ${ok.status}, then ${gone.status}`);
+  }
 
   // Loud injection: on Render, Cloudflare's firewall usually blocks it before it reaches the app.
   // Either outcome is safe: blocked at the edge (403 that isn't the app's JSON), or the app treats it as text.

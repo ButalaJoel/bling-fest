@@ -5,7 +5,7 @@ import { PARTICIPATION, SETTING_KEYS, STATUSES } from "../lib/constants.js";
 import { getSettings, setSetting } from "../lib/settings.js";
 import { hashToken, newToken, SETUP_LINK_HOURS } from "../lib/tokens.js";
 import { env } from "../lib/env.js";
-import { readLocalPhoto, signedPhotoUrl } from "../lib/storage.js";
+import { deleteCloudinaryPhotos, deletePublicImages, readLocalPhoto, signedPhotoUrl } from "../lib/storage.js";
 import { createSlug, isUuid, readBool, readDate, readEmail, readOneOf, readText, ValidationError } from "../lib/validation.js";
 import bcrypt from "bcryptjs";
 import { requireAuth, requireRole, type AuthedRequest } from "../middleware/auth.js";
@@ -290,6 +290,44 @@ router.post("/applications/:id/payment", limitAdminWrites, canManage, async (req
     throw e;
   }
   await audit(req.admin!.email, "payment.recorded", "application", req.params.id as string, { amount, ref, reference: app.reference }, req.ip);
+  res.json({ success: true });
+});
+
+// Permanently delete an application (test entries, spam). Owner only. The owner must type the
+// application's reference to confirm. Also removes the vendor shop created from it (account,
+// products, photos) and the stored images. A summary is kept in the append-only audit log.
+router.delete("/applications/:id", limitAdminWrites, requireRole("owner"), async (req: AuthedRequest, res) => {
+  if (!isUuid(req.params.id)) return notFound(res);
+  const confirm = typeof req.body?.confirm === "string" ? req.body.confirm.trim().toUpperCase() : "";
+  const result = await tx(async (c) => {
+    const { rows } = await c.query<{ id: string; reference: string; brand_name: string; email: string; status: string; payment_status: string; paid_amount_ugx: number | null; payment_ref: string | null }>(
+      "select id, reference, brand_name, email, status, payment_status, paid_amount_ugx, payment_ref from applications where id = $1 for update", [req.params.id]);
+    const app = rows[0];
+    if (!app) return null;
+    if (confirm !== app.reference) return { mismatch: true as const };
+    const photos = await c.query<{ storage: string; storage_key: string }>("select storage, storage_key from application_photos where application_id = $1", [app.id]);
+    const vendor = await c.query<{ id: string; slug: string; logo_key: string | null }>("select id, slug, logo_key from vendors where application_id = $1", [app.id]);
+    const shopImages: { storage: string; key: string }[] = [];
+    let products = 0;
+    if (vendor.rows[0]) {
+      const v = vendor.rows[0];
+      const pp = await c.query<{ storage: string; storage_key: string }>(
+        "select ph.storage, ph.storage_key from product_photos ph join products p on p.id = ph.product_id where p.vendor_id = $1", [v.id]);
+      shopImages.push(...pp.rows.map((r) => ({ storage: r.storage, key: r.storage_key })));
+      if (v.logo_key) { const [storage, ...rest] = v.logo_key.split(":"); shopImages.push({ storage, key: rest.join(":") }); }
+      products = Number((await c.query("select count(*) from products where vendor_id = $1", [v.id])).rows[0].count);
+      await c.query("delete from vendors where id = $1", [v.id]); // cascades: account, links, products, product photos
+    }
+    await c.query("delete from applications where id = $1", [app.id]); // cascades: photos, notes
+    return { app, vendor: vendor.rows[0]?.slug ?? null, products, privateKeys: photos.rows.filter((p) => p.storage === "cloudinary").map((p) => p.storage_key), shopImages };
+  });
+  if (!result) return notFound(res);
+  if ("mismatch" in result) return void res.status(400).json({ success: false, message: "Type the application reference exactly to confirm.", field: "confirm" });
+  await deleteCloudinaryPhotos(result.privateKeys);
+  await deletePublicImages(result.shopImages);
+  const { app } = result;
+  await audit(req.admin!.email, "application.deleted", "application", app.id,
+    { reference: app.reference, brand: app.brand_name, email: app.email, status: app.status, payment: app.payment_status, paid: app.paid_amount_ugx, ref: app.payment_ref, vendor: result.vendor, products: result.products }, req.ip);
   res.json({ success: true });
 });
 

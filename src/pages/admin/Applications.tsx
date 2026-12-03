@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { listApplications } from '../../lib/admin'
 import { PARTICIPATION, STATUSES, participationLabel } from '../../config/site'
@@ -18,6 +18,7 @@ export default function Applications() {
   const [q, setQ] = useState(params.get('q') ?? '')
   const [data, setData] = useState<Rows | null>(null)
   const [err, setErr] = useState('')
+  const flash = (useLocation().state as { flash?: string } | null)?.flash
 
   useEffect(() => {
     let live = true
@@ -56,6 +57,7 @@ export default function Applications() {
         </select>
       </form>
 
+      {flash && <Notice tone="ok">{flash}</Notice>}
       {err && <Notice tone="bad">{err}</Notice>}
       {!data && !err && <p className="text-ink-soft">Loading…</p>}
       {data && data.rows.length === 0 && <p className="border-2 border-dashed border-ink p-10 text-center text-ink-soft">No applications match.</p>}

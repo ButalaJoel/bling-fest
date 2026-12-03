@@ -2,7 +2,7 @@
 
 ## Update 28 Nov 2026 — stall fees, payments, vendor accounts and shops
 
-Tested on a real PostgreSQL with the real server and a real browser (phone + laptop): apply → approve → MoMo details → pay → setup link → shop → products → live → public shop. **51/51 automated security checks pass**, plus manual attack tests below.
+Tested on a real PostgreSQL with the real server and a real browser (phone + laptop): apply → approve → MoMo details → pay → setup link → shop → products → live → public shop. **54/54 automated security checks pass** (3 Dec: owner-only delete with typed confirmation, checked for anonymous, reviewer and wrong-confirmation attempts), plus manual attack tests below.
 
 | Area | What protects it | Tested |
 |---|---|---|
