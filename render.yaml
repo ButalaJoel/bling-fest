@@ -18,9 +18,9 @@ services:
       # The site's public address: used for canonical links, sitemap and shop setup links.
       # Change both to your domain (https://...) once it's connected, then redeploy.
       - key: VITE_SITE_URL
-        value: https://bling-fest.onrender.com
+        value: https://blingfest.org
       - key: SITE_URL
-        value: https://bling-fest.onrender.com
+        value: https://blingfest.org
       - key: DATABASE_URL
         fromDatabase:
           name: bling-fest-db

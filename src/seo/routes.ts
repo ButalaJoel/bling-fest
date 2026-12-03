@@ -5,7 +5,7 @@
 import { SITE as FACTS } from '../config/site'
 
 // Canonical address of the live site. Set VITE_SITE_URL on Render when the custom domain is live.
-export const SITE = String(import.meta.env.VITE_SITE_URL || 'https://bling-fest.onrender.com').replace(/\/$/, '')
+export const SITE = String(import.meta.env.VITE_SITE_URL || 'https://blingfest.org').replace(/\/$/, '')
 export const SITE_NAME = 'Bling Fest'
 export const SHARE_IMAGE = SITE + '/og-image.jpg'
 const clip = (s: string, n = 158) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' }
